@@ -43,11 +43,14 @@ export function tuningName(notes: number[], capo: number) {
   return [...notes].reverse().map(pitchName).join(' ') + ' · Capo ' + capo
 }
 
-export function readScore(data: Uint8Array, name: string) {
-  const score = /\.(alphatex|tex)$/i.test(name)
+export function parseScore(data: Uint8Array, name: string) {
+  return /\.(alphatex|tex)$/i.test(name)
     ? importer.ScoreLoader.loadAlphaTex(new TextDecoder().decode(data))
     : importer.ScoreLoader.loadScoreFromBytes(data)
-  return selectTrack(score)
+}
+
+export function readScore(data: Uint8Array, name: string) {
+  return selectTrack(parseScore(data, name))
 }
 
 export function selectTrack(score: model.Score, track?: number): Study {

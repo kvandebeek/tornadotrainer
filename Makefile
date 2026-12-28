@@ -30,6 +30,7 @@ native-test: configure
 test: native-test deps
 	pnpm --dir ui exec tsc --noEmit
 	pnpm --dir ui run test
+	node --test tools/tab-diff.test.mjs
 
 install: build
 	codesign --force --sign - "$(PLUGIN)"
