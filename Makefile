@@ -1,0 +1,40 @@
+BUILD_DIR ?= build
+JOBS ?= 4
+CONFIG ?= Release
+COMPONENT := Tornado Trainer.component
+PLUGIN := $(BUILD_DIR)/TornadoTrainer_artefacts/$(CONFIG)/AU/$(COMPONENT)
+INSTALLED := $(HOME)/Library/Audio/Plug-Ins/Components/$(COMPONENT)
+
+.PHONY: build configure deps ui-build native-test test install validate web
+build: ui-build configure
+	cmake --build "$(BUILD_DIR)" --config $(CONFIG) --parallel $(JOBS)
+
+configure:
+	cmake -S . -B "$(BUILD_DIR)" -DCMAKE_BUILD_TYPE=$(CONFIG)
+
+deps:
+	pnpm --dir ui install --frozen-lockfile
+
+ui-build: deps
+	pnpm --dir ui run build
+	mkdir -p "$(BUILD_DIR)"
+	cd ui/dist && cmake -E tar cf "$(abspath $(BUILD_DIR))/ui.zip" --format=zip index.html assets
+
+web: deps
+	pnpm --dir ui run dev
+
+native-test: configure
+	cmake --build "$(BUILD_DIR)" --config $(CONFIG) --parallel $(JOBS) --target core_tests
+	ctest --test-dir "$(BUILD_DIR)" --build-config $(CONFIG) --output-on-failure
+
+test: native-test deps
+	pnpm --dir ui exec tsc --noEmit
+	pnpm --dir ui run test
+
+install: build
+	codesign --force --sign - "$(PLUGIN)"
+	ditto "$(PLUGIN)" "$(INSTALLED)"
+	codesign --verify --strict "$(INSTALLED)"
+
+validate:
+	auval -v aufx TnTr Kvdb

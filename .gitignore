@@ -25,3 +25,6 @@
 node_modules/
 /build/
 /ui/dist/
+/cmake-build-*/
+/ui/coverage/
+/ui/.vite/

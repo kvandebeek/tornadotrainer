@@ -1,0 +1,2 @@
+minimumReleaseAgeExclude:
+  - '@coderline/alphatab@1.10.0'
