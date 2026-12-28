@@ -2,7 +2,7 @@
 
 // The neck is an original drawing. Project every string, fret and marker into
 // the same tapered plane. Cache the static materials between note changes.
-const paintNeck = (() => {
+globalThis.paintNeck = (() => {
   let cacheKey;
   function fit(canvas,w,h) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -159,12 +159,15 @@ const paintNeck = (() => {
   return function(wood,dots,positions) {
     const {clientWidth:w,clientHeight:h}=wood;
     if(!w||!h) return;
-    const [s,f]=positions[0];
+    const [s,f]=positions[0] ?? [0, -1];
     const visible=w>=780?10:w>=430?8:Math.max(4,Math.floor(w/55));
-    let first=visible===10?4:visible===8?5:Math.max(3,Math.min(13-visible,f-Math.floor(visible*.45)));
+    const clamp=n=>Math.min(25-visible,Math.max(1,n));
     const nextFret=positions[1]?.[1];
-    if (nextFret < first) first=nextFret;
-    if (nextFret >= first+visible) first=nextFret-visible+1;
+    const anchor=f>0?f:nextFret>0?nextFret:7;
+    let first=clamp(visible===10?4:visible===8?5:anchor-Math.floor(visible*.45));
+    if (nextFret>0 && nextFret<first) first=nextFret;
+    if (nextFret>=first+visible) first=nextFret-visible+1;
+    first=clamp(Math.min(anchor,Math.max(first,anchor-visible+1)));
     const g=geometry(w,h,first,first+visible-1);
     const key=[w,h,first,window.devicePixelRatio].join('-');
     if (cacheKey!==key) { materials(fit(wood,w,h),g); cacheKey=key }
@@ -176,7 +179,16 @@ const paintNeck = (() => {
       ctx.font=n===f?'bold 14px -apple-system,system-ui,sans-serif':'550 12px -apple-system,system-ui,sans-serif';
       ctx.fillText(String(n),tx,ty-12);
     }
+    if (!positions.length) return;
     const radius=w<480?12:15;
+    if (f===0) {
+      const [,y]=g.point(.02,g.lane(s));
+      ctx.beginPath();ctx.arc(23,y,radius,0,Math.PI*2);
+      ctx.strokeStyle='#ffae3c';ctx.lineWidth=4;ctx.stroke();
+      ctx.fillStyle='#15171d';ctx.fill();
+      ctx.fillStyle='#fff';ctx.fillText('0',23,y+4);
+      return;
+    }
     const [currentX,currentY]=g.point(g.centre(f),g.lane(s));
     const light=gradient(ctx,[currentX,0],[w,0],[[0,'#fff7ab'],[.5,'#ffb533'],[1,'#ff99172b']]);
     const segment=[[currentX,currentY],g.point(1.15,g.lane(s))];
@@ -188,9 +200,16 @@ const paintNeck = (() => {
     for(let j=positions.length-1;j>=0;j--){
       const [string,fret,finger]=positions[j];
       if(fret<g.first||fret>g.last)continue;
-      const [x,y]=g.point(g.centre(fret),g.lane(string));
+      let t=g.centre(fret);
       const r=radius-(j?3:0);
-      if (j && Math.hypot(x-currentX,y-currentY) < radius+r+7) continue;
+      // Separate adjacent strings at the same fret, keeping the small
+      // second marker on its string. A repeated position shares the dot.
+      if(j && fret===f && string!==s) {
+        const shift=Math.min((g.project(fret)-t)*.62, (radius+r+4)/w);
+        t+=shift;
+      }
+      const [x,y]=g.point(t,g.lane(string));
+      if (j && Math.hypot(x-currentX,y-currentY) < radius+r+2) continue;
       if(!j) {
         ctx.beginPath();ctx.arc(x,y,r+5,0,2*Math.PI);
         ctx.strokeStyle='#71320cc4';ctx.lineWidth=1.9;ctx.stroke();

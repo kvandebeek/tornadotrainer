@@ -1,0 +1,62 @@
+import { expect, test } from 'vitest'
+import exercise from '../../fixtures/lick.alphatex?raw'
+import { at, cycleTicks, fingerLabel, following, hostTick, marker, readScore, selectTrack, tuningName } from './score'
+
+const read = (text: string) => readScore(new TextEncoder().encode(text), 'study.alphatex')
+const study = read(exercise)
+
+test('exercise preserves string order, human finger numbers and techniques', () => {
+  const { cues } = study
+  expect(study.end).toBe(16 * 960)
+  expect(cues).toHaveLength(32)
+  expect(marker(cues[0])).toEqual([4, 5, 1])
+  expect(marker(cues[6])).toEqual([1, 8, 4])
+  expect(marker(cues[22])).toEqual([0, 10, 2])
+  expect(cues[1].beat.notes[0].isHammerPullOrigin).toBe(true)
+  expect(cues[17].beat.notes[0].slideOutType).toBeGreaterThan(0)
+  expect(cues[20].beat.notes[0].bendPoints?.map(p => p.value)).toEqual([0, 4, 4, 0])
+  expect(cues[30].beat.notes[0].isTieDestination).toBe(false)
+  expect(cues[31].beat.notes[0].isTieDestination).toBe(true)
+  expect(marker(cues[31])).toEqual(marker(cues[30]))
+})
+
+test('open, unknown, independent finger hints at the same fret, 24th fret and chords', () => {
+  const { cues } = read(':8 0.1 3.2 5.3{lf 2} 5.3{lf 4} 24.1{lf 5} (5.3 7.2) r r')
+  expect(cues.map(c => fingerLabel(marker(c))))
+    .toEqual(['Open', 'Unknown', '1 · Index', '3 · Ring', '4 · Little', '—', '—', '—'])
+  expect(marker(cues[4])).toEqual([0, 24, 4])
+})
+
+test('host mapping excludes the lead-in and end and respects a pickup and meter change', () => {
+  const s = read(String.raw`\ts 4 4 \ac :4 0.1 | \ts 3 4 :4 2.1 3.1 4.1 |`)
+  const cueAt = (ppq: number) => at(s.cues, hostTick(ppq, 8, s.pickup))
+  expect(s.pickup).toBe(960)
+  expect(cueAt(6.999)).toBeUndefined()
+  expect(cueAt(7)).toBe(s.cues[0])
+  expect(cueAt(8)).toBe(s.cues[1])
+  expect(cueAt(11)).toBeUndefined()
+  expect(s.bars[1].meter).toEqual([3, 4])
+})
+
+test('repeat occurrences and alternate endings use distinct playback ticks', () => {
+  const s = read(String.raw`\ro :1 1.1 | \ae 1 \rc 2 2.1 | \ae 2 3.1 |`)
+  expect(s.bars.map(b => b.index)).toEqual([0, 1, 0, 2])
+  expect(at(s.cues, 7680)?.beat).toBe(s.cues[0].beat)
+  expect(at(s.cues, 7680)?.visit).toBe(2)
+})
+
+test('cycle boundary is half open and the next finger anticipates the wrap', () => {
+  const range = cycleTicks([6, 10], 2, 0)
+  expect(range).toEqual([3840, 7680])
+  expect(following(study, study.cues[15], range)).toBe(study.cues[8])
+  expect(following(study, study.cues[15])).toBe(study.cues[16])
+  expect(following(study, study.cues[31])).toBeUndefined()
+  expect(at(study.cues, 3840)).toBe(study.cues[8])
+})
+
+test('warn about nonstandard tuning and reject missing tracks and invalid files', () => {
+  expect(study.tuning).toBe('E standard')
+  expect(tuningName([64, 59, 55, 50, 45, 38], 1)).toBe('D2 A2 D3 G3 B3 E4 · Capo 1')
+  expect(() => selectTrack(study.score, 55)).toThrow()
+  expect(() => readScore(new Uint8Array([0, 1, 2]), 'invalid.gp5')).toThrow()
+})

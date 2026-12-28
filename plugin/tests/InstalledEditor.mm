@@ -1,0 +1,193 @@
+// Minimal Cocoa AU host. Run in a logged-in desktop session, with no server.
+#import <AppKit/AppKit.h>
+#import <WebKit/WebKit.h>
+#import <AudioToolbox/AudioToolbox.h>
+#import <AudioToolbox/AUCocoaUIView.h>
+#include <array>
+#include <cstdio>
+#include <cstdlib>
+
+static void check(OSStatus result, const char* name)
+{
+    if (result != noErr)
+    {
+        std::fprintf(stderr, "%s failed (%d)\n", name, int(result));
+        std::exit(1);
+    }
+}
+
+static void pump(double seconds)
+{
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]];
+}
+
+static WKWebView* findBrowser(NSView* parent)
+{
+    if ([parent isKindOfClass:WKWebView.class]) return (WKWebView*)parent;
+    for (NSView* child in parent.subviews)
+        if (WKWebView* found = findBrowser(child)) return found;
+    return nil;
+}
+
+struct Host
+{
+    AudioUnit unit {};
+    NSWindow* window = nil;
+    double ppq = 0;
+    double bpm = 120;
+
+    explicit Host(AudioComponent component)
+    {
+        check(AudioComponentInstanceNew(component, &unit), "instantiate");
+        HostCallbackInfo callbacks {};
+        callbacks.hostUserData = this;
+        callbacks.beatAndTempoProc = [](void* data, Float64* beat, Float64* tempo) -> OSStatus {
+            auto* host = static_cast<Host*>(data);
+            if (beat) *beat = host->ppq;
+            if (tempo) *tempo = host->bpm;
+            return noErr;
+        };
+        callbacks.musicalTimeLocationProc = [](void* data, UInt32* delta, Float32* upper,
+                                                UInt32* lower, Float64* bar) -> OSStatus {
+            if (delta) *delta = 0;
+            if (upper) *upper = 4;
+            if (lower) *lower = 4;
+            if (bar) *bar = 4 * int(static_cast<Host*>(data)->ppq / 4);
+            return noErr;
+        };
+        callbacks.transportStateProc = [](void*, Boolean* playing, Boolean* changed, Float64* samples,
+                                           Boolean* cycle, Float64* start, Float64* end) -> OSStatus {
+            if (playing) *playing = false;
+            if (changed) *changed = true;
+            if (samples) *samples = 0;
+            if (cycle) *cycle = true;
+            if (start) *start = 0;
+            if (end) *end = 16;
+            return noErr;
+        };
+        check(AudioUnitSetProperty(unit, kAudioUnitProperty_HostCallbacks, kAudioUnitScope_Global,
+                                   0, &callbacks, sizeof(callbacks)), "host callbacks");
+        AURenderCallbackStruct input {};
+        input.inputProc = [](void*, AudioUnitRenderActionFlags*, const AudioTimeStamp*, UInt32,
+                             UInt32, AudioBufferList* buffers) -> OSStatus {
+            for (UInt32 i = 0; i < buffers->mNumberBuffers; ++i)
+            {
+                auto& b = buffers->mBuffers[i];
+                if (!b.mData) return kAudio_ParamError;
+                memset(b.mData, 0, b.mDataByteSize);
+            }
+            return noErr;
+        };
+        check(AudioUnitSetProperty(unit, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input,
+                                   0, &input, sizeof(input)), "input");
+        check(AudioUnitInitialize(unit), "initialize");
+    }
+
+    void render(double position, double tempo)
+    {
+        ppq = position;
+        bpm = tempo;
+        AudioTimeStamp time {};
+        time.mFlags = kAudioTimeStampSampleTimeValid;
+        time.mSampleTime = position * 22050;
+        float l[128] {}, r[128] {};
+        struct { UInt32 count; AudioBuffer data[2]; } output { 2, {{1, sizeof(l), l}, {1, sizeof(r), r}} };
+        AudioUnitRenderActionFlags flags = 0;
+        check(AudioUnitRender(unit, &flags, &time, 0, 128, reinterpret_cast<AudioBufferList*>(&output)), "render");
+    }
+
+    void open()
+    {
+        AudioUnitCocoaViewInfo info {};
+        UInt32 size = sizeof(info);
+        check(AudioUnitGetProperty(unit, kAudioUnitProperty_CocoaUI, kAudioUnitScope_Global, 0,
+                                   &info, &size), "Cocoa UI");
+        NSBundle* bundle = [NSBundle bundleWithURL:CFBridgingRelease(info.mCocoaAUViewBundleLocation)];
+        NSString* name = CFBridgingRelease(info.mCocoaAUViewClass[0]);
+        [bundle load];
+        id<AUCocoaUIBase> factory = [[NSClassFromString(name) alloc] init];
+        NSView* view = [factory uiViewForAudioUnit:unit withSize:NSMakeSize(1100, 740)];
+        if (!view) check(kAudio_ParamError, "create editor");
+        window = [[NSWindow alloc] initWithContentRect:view.bounds styleMask:NSWindowStyleMaskTitled
+                                               backing:NSBackingStoreBuffered defer:NO];
+        window.releasedWhenClosed = NO;
+        window.title = @"Tornado Trainer • editor test";
+        window.contentView = view;
+        [window orderBack:nil];
+    }
+
+    void expect(double tempo)
+    {
+        @autoreleasepool {
+            NSString* script = @"[document.getElementById('tempo')?.textContent,"
+                "document.getElementById('position')?.textContent,"
+                "document.querySelectorAll('.at-surface svg').length,"
+                "document.getElementById('suggestion')?.textContent,"
+                "document.getElementById('cycle')?.textContent,"
+                "document.body?.innerText.slice(0,120)].join('|')";
+            __block NSString* result = nil;
+            for (int attempt = 0; attempt < 50; ++attempt)
+            {
+                pump(.1);
+                WKWebView* web = findBrowser(window.contentView);
+                if (!web) continue;
+                __block bool done = false;
+                [web evaluateJavaScript:script completionHandler:^(id value, NSError* error) {
+                    result = error ? error.description : (NSString*)value;
+                    done = true;
+                }];
+                for (int i = 0; !done && i < 50; ++i) pump(.01);
+                if (done && [result hasPrefix:[NSString stringWithFormat:@"%.0f|", tempo]]
+                    && [result containsString:@"|1|"] && [result containsString:@"0–16 QN"])
+                {
+                    std::printf("Editor snapshot: %s\n", [result componentsSeparatedByString:@"\n"].firstObject.UTF8String);
+                    return;
+                }
+            }
+            std::fprintf(stderr, "Editor check failed: %s\n", result.UTF8String ?: "no WKWebView");
+            std::exit(1);
+        }
+    }
+
+    void close()
+    {
+        window.contentView = nil;
+        [window close];
+        window = nil;
+        pump(.1);
+    }
+
+    ~Host()
+    {
+        if (window) close();
+        AudioUnitUninitialize(unit);
+        AudioComponentInstanceDispose(unit);
+    }
+};
+
+int main()
+{
+    @autoreleasepool {
+        [NSApplication sharedApplication];
+        [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+        [NSApp finishLaunching];
+        const AudioComponentDescription desc { kAudioUnitType_Effect, 'TnTr', 'Kvda', 0, 0 };
+        const auto component = AudioComponentFindNext(nullptr, &desc);
+        if (!component) check(kAudio_ParamError, "find component");
+        Host a(component), b(component);
+        a.render(0, 105);
+        b.render(5, 151);
+        @autoreleasepool { a.open(); b.open(); a.expect(105); b.expect(151); a.close(); }
+        for (int i = 1; i <= 5; ++i)
+        {
+            @autoreleasepool {
+                a.render(i, 105 + i);
+                a.open();
+                a.expect(105 + i);
+                b.expect(151);
+                a.close();
+            }
+        }
+        b.close();
+    }
+}

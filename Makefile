@@ -45,3 +45,9 @@ verify-audio:
 	mkdir -p "$(BUILD_DIR)"
 	xcrun clang++ -std=c++20 -framework AudioToolbox plugin/tests/InstalledAU.cpp -o "$(BUILD_DIR)/verify-audio"
 	"$(BUILD_DIR)/verify-audio"
+
+.PHONY: verify-editor
+verify-editor:
+	mkdir -p "$(BUILD_DIR)"
+	xcrun clang++ -std=c++20 -fobjc-arc -framework AppKit -framework WebKit -framework AudioToolbox plugin/tests/InstalledEditor.mm -o "$(BUILD_DIR)/verify-editor"
+	"$(BUILD_DIR)/verify-editor"

@@ -90,7 +90,7 @@ US-07 checks the embedded web view under Logic before the tab UI depends on it. 
 
 Record the outcome of US-07 here:
 
-> **Decision (US-07):** _pending_
+> **US-07, 2026-12-28** — Continue with the embedded WebView for development. The installed AU on macOS 27.2.1 (Apple silicon, JUCE 8.0.18-security) loaded the local alphaTab exercise in the Cocoa test host. The test received host tempo, position and cycle in two isolated editors across five reopenings. The host supplied quarter notes, meter and the last downbeat but no bar count. Logic Pro 12.0 project reload and LCD checks remain open. See [the Logic checklist](../docs/logic-setup.md).
 
 ## Story estimates
 

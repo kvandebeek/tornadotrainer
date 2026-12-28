@@ -1,0 +1,9 @@
+\title "Solo study 01"
+\tempo 160
+\track "Lead guitar"
+\tuning E4 B3 G3 D3 A2 E2
+.
+:8 5.5{lf 2} 5.4{h lf 2} 7.4{lf 4} 5.3{lf 2} 7.3{lf 4} 5.2{h lf 2} 8.2{lf 5} 5.1{lf 2} |
+8.1{h lf 5} 5.1{lf 2} 8.2{lf 4} 5.2{lf 2} 7.3{h lf 4} 5.3{lf 2} 7.4{lf 4} 5.4{lf 2} |
+7.4{lf 4} 7.3{sl lf 4} 9.3{lf 4} 8.2{h lf 2} 10.2{b (0 4 0) lf 4} 8.1{lf 2} 10.1{lf 3} 12.1{lf 5} |
+10.1{h lf 4} 8.1{lf 2} 10.2{lf 4} 8.2{lf 2} 9.3{lf 4} 7.3{lf 2} 7.3{lf 2} -.3 |

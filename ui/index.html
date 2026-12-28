@@ -3,11 +3,128 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
   <title>Tornado Trainer</title>
+  <script>
+    window.addEventListener('error', event => {
+      if (event.target instanceof HTMLScriptElement || event.target instanceof HTMLLinkElement)
+        document.getElementById('startup').textContent = 'Could not load the bundled practice screen. Rebuild and reopen Tornado Trainer.'
+    }, true)
+  </script>
   <script type="module" src="/src/main.ts"></script>
 </head>
 <body>
   <p id="startup" role="status">Loading Tornado Trainer…</p>
-  <main id="trainer" hidden></main>
+  <main id="trainer" hidden>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 42 39" width="38" height="36" aria-hidden="true" fill="currentColor">
+          <path d="M1 7Q19 -1 42 4L36 10Q18 7 6 12ZM8 15Q22 10 35 13L29 19Q20 17 12 20ZM14 23Q20 20 29 22L24 27L17 28ZM19 31L24 30L15 38Z"/>
+        </svg>
+        <span>Tornado <b>Trainer</b></span>
+      </div>
+      <span class="host"><i></i><span id="host-name"></span></span>
+      <button id="reset" hidden>Original study</button>
+      <button id="open" class="file">
+        <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h7l3 3h8v3M3 19l3-8h16l-3 8z"/></svg>Open tab
+      </button>
+      <input id="file" type="file" hidden accept=".gp,.gp3,.gp4,.gp5,.gpx,.gp7,.gp8,.musicxml,.xml,.mxl,.alphatex,.tex">
+    </header>
+    <div id="error" role="alert" hidden></div>
+    <div class="session">
+      <div class="study">
+        <svg id="art" viewBox="0 0 100 100" aria-hidden="true"></svg>
+        <div class="title">
+          <h1 id="title"></h1>
+          <div class="metadata">
+            <select id="track" aria-label="Guitar track"></select>
+            <span id="tuning"></span><span id="meter"></span>
+          </div>
+        </div>
+      </div>
+      <div class="browser-only transport">
+        <button id="restart" class="icon" aria-label="Back to loop start"><svg class="glyph" viewBox="0 0 24 24"><path d="M5 5v14m14 0L8 12l11-7z"/></svg></button>
+        <button id="play" class="icon" aria-label="Play"><svg class="glyph" viewBox="0 0 24 24"><path id="play-icon" d="M6 4v16l14-8z"/></svg></button>
+        <button id="step" class="icon" aria-label="Next beat"><svg class="glyph" viewBox="0 0 24 24"><path d="M19 5v14M5 5v14l11-7z"/></svg></button>
+      </div>
+      <div class="logic-only" id="input">
+        <div class="small">Input <span id="level">—</span></div>
+        <div class="meter" aria-hidden="true"></div>
+      </div>
+      <div class="readouts">
+        <div><div class="small">Bar · Beat</div><div id="position" class="value">—</div></div>
+        <div>
+          <div class="small">Tempo</div>
+          <div class="value"><span id="tempo">—</span> <small>BPM</small></div>
+        </div>
+        <div class="browser-only">
+          <label for="speed" class="small">Practice tempo</label>
+          <input type="range" min="30" max="300" step="1" id="speed">
+        </div>
+      </div>
+    </div>
+    <section class="paper" aria-label="Practice">
+      <div class="toolbar">
+        <div class="tab-title">
+          <h2>Tablature</h2>
+          <span id="sync" class="sync"></span>
+        </div>
+        <div class="tools">
+          <button id="show-neck" aria-pressed="true" aria-controls="neck">
+            <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20v12H2zM2 12h20M8 6v12m8-12v12"/></svg><span>Fretboard</span>
+          </button>
+          <div class="loop">
+            <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3l4 4-4 4M3 11V9q0-2 2-2h15M7 21l-4-4 4-4m14 0v2q0 2-2 2H4"/></svg>
+            <select class="browser-only" id="loop" aria-label="Loop range"></select>
+            <span class="logic-only" id="cycle">—</span>
+          </div>
+          <div class="zoom">
+            <button id="minus" class="icon" aria-label="Zoom out">−</button>
+            <output id="scale">100%</output>
+            <button id="plus" class="icon" aria-label="Zoom in">+</button>
+          </div>
+        </div>
+      </div>
+      <div id="viewport" tabindex="0" aria-label="Guitar tablature">
+        <div id="sheet">
+          <div id="notation"></div>
+          <div id="bands"></div>
+          <i id="cursor" hidden></i>
+          <i id="focus-note" hidden></i>
+        </div>
+      </div>
+        <div id="neck">
+          <div class="neck-stage">
+            <canvas id="wood" aria-hidden="true"></canvas>
+            <canvas id="dots" role="img" aria-label="Guitar fretboard"></canvas>
+            <div class="neck-label" id="neck-label"></div>
+          </div>
+          <div id="hand" aria-label="Suggested fretting finger">
+            <span class="small">Suggested finger</span>
+            <svg viewBox="0 0 142 122" aria-hidden="true">
+              <path class="palm" d="M56 119C52 105 27 99 19 83L5 61Q1 50 12 51C22 52 24 65 34 65L26 21C24 7 39 5 42 17L52 54 51 12C51 -1 68 -1 68 11L71 53 79 15C81 3 98 6 96 18L91 56 105 30C111 19 124 25 120 37L109 74Q106 90 96 101L93 119"/>
+              <path class="crease" d="M34 65Q56 74 55 94M50 69Q68 59 92 66M52 80Q64 73 79 76M34 45l8-2m16-6h7m17 3 8 1m16 6 7 3"/>
+              <g transform="translate(33 18)"><circle r="13"/><text>1</text></g>
+              <g transform="translate(59 11)"><circle r="13"/><text>2</text></g>
+              <g transform="translate(88 16)"><circle r="13"/><text>3</text></g>
+              <g transform="translate(114 32)"><circle r="13"/><text>4</text></g>
+            </svg>
+            <b id="suggestion"></b>
+            <span id="next-finger"></span>
+          </div>
+        </div>
+      <div class="paper-foot">
+        <span id="technique"></span>
+        <div id="detail"></div>
+      </div>
+    </section>
+    <footer>
+      <span class="browser-only">Select a note to jump · Space to play or pause</span>
+      <span class="logic-only" id="alignment"></span>
+      <button class="logic-only" id="align">Set first downbeat here</button>
+      <button class="logic-only" id="unalign">Reset</button>
+      <span id="source"></span>
+    </footer>
+  </main>
 </body>
 </html>
