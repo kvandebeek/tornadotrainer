@@ -17,6 +17,9 @@ deps:
 
 ui-build: deps
 	pnpm --dir ui run build
+	cp ui/node_modules/@fontsource-variable/inter/LICENSE ui/dist/assets/Inter-OFL.txt
+	cp ui/node_modules/@coderline/alphatab/dist/font/Bravura-OFL.txt ui/dist/assets/
+	cp ui/node_modules/@coderline/alphatab/LICENSE ui/dist/assets/alphaTab-LICENSE.txt
 	mkdir -p "$(BUILD_DIR)"
 	cd ui/dist && cmake -E tar cf "$(abspath $(BUILD_DIR))/ui.zip" --format=zip index.html assets
 
@@ -51,4 +54,4 @@ verify-audio:
 verify-editor:
 	mkdir -p "$(BUILD_DIR)"
 	xcrun clang++ -std=c++20 -fobjc-arc -framework AppKit -framework WebKit -framework AudioToolbox plugin/tests/InstalledEditor.mm -o "$(BUILD_DIR)/verify-editor"
-	"$(BUILD_DIR)/verify-editor"
+	"$(BUILD_DIR)/verify-editor" "$(BUILD_DIR)/editor.png"

@@ -164,6 +164,20 @@ struct Host
         }
     }
 
+    void snapshot(NSString* path)
+    {
+        WKWebView* web = findBrowser(window.contentView);
+        __block bool saved = false;
+        [web takeSnapshotWithConfiguration:nil completionHandler:^(NSImage* image, NSError* error) {
+            if (error || !image) return;
+            NSBitmapImageRep* bitmap = [NSBitmapImageRep imageRepWithData:image.TIFFRepresentation];
+            NSData* png = [bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+            saved = [png writeToFile:path atomically:YES];
+        }];
+        for (int i = 0; !saved && i < 200; ++i) pump(.01);
+        if (!saved) check(kAudio_ParamError, "snapshot");
+    }
+
     void close()
     {
         window.contentView = nil;
@@ -180,7 +194,7 @@ struct Host
     }
 };
 
-int main()
+int main(int argc, char** argv)
 {
     @autoreleasepool {
         [NSApplication sharedApplication];
@@ -206,6 +220,12 @@ int main()
             }
             a.expect(106, @"|A4 ");
             b.expect(151, @"|A2 ");
+            if (argc > 1)
+            {
+                a.render(10, 120);
+                a.expect(120, @"|A4 ");
+                a.snapshot([NSString stringWithUTF8String:argv[1]]);
+            }
             a.close();
         }
         for (int i = 1; i <= 5; ++i)
