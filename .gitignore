@@ -1,0 +1,27 @@
+# Local practice material, including comparison reports and reference versions
+/content/
+/fixtures/takes/
+*.logicx
+*.gp
+*.gp[3-8]
+*.gpx
+*.musicxml
+*.mxl
+*.mid
+*.midi
+*.wav
+*.aif
+*.aiff
+*.caf
+*.flac
+*.mp3
+*.m4a
+*.ogg
+*.sf2
+*.sf3
+
+# Local tooling
+.DS_Store
+node_modules/
+/build/
+/ui/dist/

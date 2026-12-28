@@ -8,19 +8,19 @@ Tempo is always set in Logic. The plugin cannot set it.
 
 ## US-13 — A Logic project whose bars line up with the tab · 3 pts
 
-*As a guitarist, I want the Logic project built from the tab, so that bar 57 in Logic is bar 57 in the tab and the backing follows any tempo.*
+*As a guitarist, I want the backing, tab and playhead to agree throughout the selected passage, including repeated bars.*
 
 A MIDI backing track is used first because MIDI follows tempo exactly, with no time-stretching artefacts.
 
 **Acceptance**
-- `tools/tab2midi <tabfile>` writes a MIDI file with every track, the tempo map and the time signatures.
-- Imported into Logic with tempo information, the project's bars match the tab's bars; the plugin cursor confirms it.
+- `tools/tab2midi <tabfile>` exports the supplied parts, meter and tempo changes to a local MIDI file under `content/`. Where the file only contains the lead, the guide explains how to practise with a click.
+- Import with tempo information. Check cursor and backing together at the first downbeat, after a repeat or meter change and at the last bar. Use the same playback order and offset as US-11.
 - `docs/logic-setup.md` describes the setup from an empty project.
 
 | ID | Work packet | Pts |
 |---|---|---|
 | US-13.1 | `tools/tab2midi`: a Node script using alphaTab's MIDI generator. | 1 |
-| US-13.2 | vitest: the fixture lick converts to a MIDI file with the expected tempo, time signature and note count. | 1 |
+| US-13.2 | Read back a MIDI export of an original fixture. Check track count, note count, tempo and meter events, and the tick of each visit to a repeated bar. | 1 |
 | US-13.3 | `docs/logic-setup.md`: import the MIDI file with its tempo, assign Logic instruments to drums, bass and rhythm guitar, mute the lead track or keep it as a guide, create the guitar audio track with Tornado Trainer first and the amp chain after it, set the buffer size for low latency. Manual check of bar alignment. | 1 |
 
 ---
@@ -30,14 +30,14 @@ A MIDI backing track is used first because MIDI follows tempo exactly, with no t
 *As a guitarist, I want to slow the song down and see how far I am from full speed, so that I can raise the tempo step by step.*
 
 **Acceptance**
-- The plugin shows the current tempo in BPM and as a percentage of the tab's original tempo at the playhead.
-- The percentage is correct both when the project tempo is changed and when Logic's Varispeed (Speed Only) is used.
+- Show effective BPM and `100 × effective BPM / reference BPM` using the reference segment at the playhead. Keep unrounded values for the ladder. Missing or invalid reference tempo disables speed credit and explains why.
+- Check project tempo changes and Logic’s Varispeed (Speed Only) against elapsed playback time. At 70 % a passage lasting ten seconds at full speed should last about 14.29 seconds, even across a tempo change.
 - The setup guide explains both ways of changing tempo and when to use which: project tempo for a single-tempo project, Varispeed when the song has a tempo map.
 
 | ID | Work packet | Pts |
 |---|---|---|
-| US-14.1 | Read the original tempo map from the tab. Show BPM and percentage in the UI. vitest for the percentage at a given position. | 1 |
-| US-14.2 | Manual check with Varispeed at −30 %. If the host does not report the changed tempo, derive the effective tempo from how far the position advances per audio block, with a Catch2 test. Add the tempo section to `docs/logic-setup.md`. | 1 |
+| US-14.1 | Read the reference tempo map. Test both sides of a tempo change, a missing tempo, and constant 70 % playback over two different reference BPMs. | 1 |
+| US-14.2 | Check Varispeed at −30 %. Compare the reported tempo with timed playback. Validate any fallback measurement over uninterrupted playback, excluding seeks, stops and wraps. If the speed cannot be established, show it as unknown. Record results in the setup guide. | 1 |
 
 ---
 
@@ -46,10 +46,10 @@ A MIDI backing track is used first because MIDI follows tempo exactly, with no t
 *As a guitarist, I want the real Megadeth track as backing, so that I learn the solo against the sound I am aiming for.*
 
 **Acceptance**
-- The recording sits in the Logic project aligned to the tab's bars and follows tempo changes at original pitch.
-- The recording's tuning offset from A4 = 440 Hz is measured and written down. Old tape recordings are sometimes a few cents off.
+- Align the supplied local recording to the same downbeat used in US-11. Verify at the start, middle and end of the range at 70 % and 100 %. Record and resolve drift before using that alignment in US-28.
+- Measure the recording’s tuning offset from A4 = 440 Hz and persist the reference pitch locally. Keep the project, audio and alignment markers outside Git.
 
 | ID | Work packet | Pts |
 |---|---|---|
-| US-15.1 | Extend `docs/logic-setup.md`: import the audio, align the first downbeat to the tab's bar 1, enable Flex and Follow so the region follows tempo (or use Varispeed Speed Only), add markers for solo start and end. Manual check: at 70 % the recording, MIDI backing and tab cursor stay together through the solo. | 1 |
-| US-15.2 | Measure the recording's tuning offset on a sustained note with Logic's Tuner. Record it in the guide. If it is more than about 10 cents, note the A4 value to tune the guitar to; the plugin's reference pitch setting (US-18) takes the same value. | 1 |
+| US-15.1 | Document import, pickup-aware alignment, Flex & Follow or Varispeed Speed Only, and solo markers in `docs/logic-setup.md`. Check recording, MIDI backing and cursor together at both speeds. | 1 |
+| US-15.2 | Measure a sustained pitch with Logic’s tuner. Record offset and A4 locally in `content/TAB-NOTES.md`. Document how to use that value in US-18. | 1 |

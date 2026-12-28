@@ -9,12 +9,12 @@
 *As the developer, I want one command to build and one to test, so that every later packet can be verified the same way.*
 
 **Acceptance**
-- `make build` produces the plugin and the UI bundle. `make test` runs C++ and TypeScript tests, and the `tools/tab-diff` test from US-02, and all pass.
-- JUCE is fetched at a pinned version, not vendored.
+- From a fresh checkout, the documented prerequisites and `make build` produce the native test target and bundled UI, plus the AU once US-06 lands without private content. `make test` runs C++ and TypeScript tests plus `tools/tab-diff` once US-02 lands.
+- Pin JUCE and Catch2 in CMake. Commit the JS lockfile and use the same alphaTab version for tools and UI. Record the toolchain versions used for the build.
 
 | ID | Work packet | Pts |
 |---|---|---|
-| US-05.1 | Repo layout, `.gitignore` (build output, `node_modules`, audio in `content/`), root `Makefile` with `build`, `test`, `install`, `validate`. CMake project that fetches JUCE 8 at a pinned tag and Catch2 v3. | 1 |
+| US-05.1 | Check prerequisites, extend `.gitignore` for generated files and set up root `Makefile` targets `build`, `test`, `install`, `validate`. Fetch pinned JUCE 8 and Catch2 v3 with CMake. | 1 |
 | US-05.2 | `ui/` as a Vite + TypeScript project with vitest. One trivial passing test on each side, both run by `make test`. | 1 |
 
 ---
@@ -25,7 +25,7 @@
 
 **Acceptance**
 - "Tornado Trainer" appears in Logic under Audio Units effects, on mono and stereo tracks.
-- Audio out equals audio in. Reported latency is zero.
+- Audio out equals audio in on every channel, even with the editor closed. Report zero added latency. Test a mono impulse and distinct stereo inputs across multiple block sizes. Repeat once detection is enabled.
 - `auval` passes.
 
 | ID | Work packet | Pts |
@@ -42,14 +42,14 @@
 This is the decision gate for the architecture. See "Main risk and fallback" in the [README](README.md).
 
 **Acceptance**
-- A web page bundled with the plugin is visible in the plugin window in Logic.
-- A message goes from C++ to the page and from the page to C++.
+- The installed AU loads bundled HTML, JS, a local font and a small binary resource with the development server stopped. A missing resource gives a visible error.
+- Verify a message round trip and a fresh state snapshot when the editor reopens. Two instances on different tracks must never exchange state.
 - Closing and reopening the plugin window five times, and reopening the Logic project, does not crash or blank the view.
-- The decision is written into the README. If the web view fails, the fallback (UI served on `localhost`) is built here instead, within the same score.
+- Record Logic, macOS and JUCE versions, the observed result and the decision in the workplan README. If embedding fails, exercise the same checks using a loopback-only browser UI for each instance. The fallback keeps audio in Logic.
 
 | ID | Work packet | Pts |
 |---|---|---|
-| US-07.1 | Plugin editor with `WebBrowserComponent` and a resource provider that serves the built UI bundle. A "hello" page shows in Logic. | 2 |
+| US-07.1 | Build a `WebBrowserComponent` editor with bundled resources and check it in the installed AU. | 2 |
 | US-07.2 | Message round trip in both directions through a single `bridge` module on the UI side. Run the open/close and project-reload checks. Record the decision in the README. | 1 |
 
 ---
@@ -60,12 +60,13 @@ This is the decision gate for the architecture. See "Main risk and fallback" in 
 
 **Acceptance**
 - The plugin shows bar and beat, tempo, playing or stopped, and the cycle range, and they match Logic's LCD while playing, looping and after jumping the playhead.
-- The UI also runs in a normal browser with a simulated transport, for development.
+- Missing position, tempo or active loop bounds show as unavailable. Suspend affected scoring until the clock is reliable. Never substitute zero or a guessed tempo.
+- The mock browser bridge replays the same messages, including missing fields, stops, seeks and wraps.
 
 | ID | Work packet | Pts |
 |---|---|---|
-| US-08.1 | Read the host playhead in `processBlock`: position in quarter notes, tempo, play state, cycle start and end. Publish it to the message thread without locking. | 1 |
-| US-08.2 | A timer sends the transport to the UI about 30 times a second. The UI shows bar.beat, BPM, play state and cycle range. | 1 |
-| US-08.3 | Mock bridge for development: the UI opened in a browser gets a simulated transport (play, stop, loop, tempo) from on-page controls. | 1 |
+| US-08.1 | In `processBlock`, snapshot available block start samples, quarter notes, BPM, meter, play state and cycle bounds. Publish without locking. Mark discontinuities before UI updates can merge them. | 1 |
+| US-08.2 | Publish position about 30 times per second. Preserve seek, stop and wrap transitions even when two fall between updates. Show bar.beat, BPM, state and cycle range. | 1 |
+| US-08.3 | Mock controls for play, stop, seek, loop and tempo. Replay a wrap, a manual jump and unavailable host data in tests. | 1 |
 
-**Tests:** none automated beyond US-05. The transport is checked by eye against Logic.
+Check bar, beat and loop boundaries against Logic’s LCD. Record which [optional playhead fields](https://docs.juce.com/master/classjuce_1_1AudioPlayHead_1_1PositionInfo.html) are actually present.

@@ -1,83 +1,71 @@
 # Epic 1 — A correct tablature of the solo
 
-11 points. Ends with a tab of the solo in the repo, tagged `tab-v1`, that has been checked three ways: several online transcriptions against each other, by ear against the recording at half speed, and against video of Friedman's hands.
+11 points. The result is a playable local reference, `tab-v1`, with a record of what has been checked and where uncertainty remains. A disputed bar deserves attention before a trainer starts scoring against it.
 
-This comes first because everything else judges your playing against this file. If the tab is wrong, the tool teaches the wrong notes and marks the right ones as mistakes.
+You supply the tab files, recording and any video used for review. Work only from that material. Keep the sources, working copies, exports and `content/TAB-NOTES.md` under the ignored `content/` folder. The public tracker records progress. The reference versions are local snapshots.
 
-The tab is not written from memory by the implementing agent; that would be the least reliable source of all. It comes from online transcriptions, which vary in quality, so correctness comes from independent checks with every correction written down. No transcription can be certified perfect: bars that stay uncertain are listed, not hidden.
-
-A fourth check, by the detector on the isolated lead guitar, follows in US-28 once the detector and matcher exist.
-
-This epic needs no part of the trainer. It uses Logic for slowing the recording and a tab editor for viewing and correcting (TuxGuitar is free and reads and writes Guitar Pro files; Guitar Pro works too).
-
-**Needs you:** the listening in US-03 and the watching in US-04.
+US-03 and US-04 need you to listen and check fingerings. If material is missing, record the missing check and keep it open. The software work can proceed on original fixtures. US-28 adds a detector check once the matcher exists.
 
 ---
 
-## US-01 — Source tabs from online are in the repo · 2 pts
+## US-01 — I can identify the working tab and its sources · 2 pts
 
-*As a guitarist, I want several transcriptions collected, so that no single transcriber's mistakes end up in what I learn.*
+*As a guitarist, I want to know which version I am practising and what evidence supports it.*
 
 **Acceptance**
-- `content/sources/` holds at least three independent transcriptions of the full song as Guitar Pro or MusicXML files, from online tab sites (for example Songsterr and Ultimate Guitar's Guitar Pro tabs). "Independent" means not copies of each other: different authors, or visibly different content.
-- `content/TAB-NOTES.md` lists each file with its URL, author or version, and rating if the site gives one.
-- One file is chosen as the base and saved as the working tab in `content/`. It has the lead guitar track for the solo, E standard tuning, and the full song with all instruments (needed later for the backing track in US-13).
-- The solo's start and end bars, in each source, are written in `content/TAB-NOTES.md`.
+- Inventory the supplied Guitar Pro or MusicXML files in `content/sources/`. Aim for three independent transcriptions. Count identical exports once and mark uncertain provenance.
+- For each source, record its origin, version, lead track, tuning, capo, solo bar range, meter and tempo changes. Note any missing backing parts.
+- Choose the most complete base and keep a separate working copy. Record why it was chosen and which checks remain possible. A single source is enough to start listening, but leaves the independent comparison open.
 
 | ID | Work packet | Pts |
 |---|---|---|
-| US-01.1 | Collect three or more independent transcriptions into `content/sources/`. Record their origin in `content/TAB-NOTES.md`. | 1 |
-| US-01.2 | Choose the base file: most complete, best rated, bends and slides notated. Check track, tuning, time signatures and tempo map. Save the working tab and record the solo's bar range for every source. | 1 |
+| US-01.1 | Inventory the supplied files and their provenance in `content/TAB-NOTES.md`. | 1 |
+| US-01.2 | Identify the lead part and range in each source. Check the structure, choose the base and save a working copy. | 1 |
 
 ---
 
 ## US-02 — The sources are compared with each other · 3 pts
 
-*As a guitarist, I want to know exactly where the transcriptions disagree, so that the listening effort goes where the doubt is.*
-
-Where all sources agree, the tab is probably right. Where they differ, at least one is wrong.
+*As a guitarist, I want to know where transcriptions disagree so I can listen closely to those bars first.*
 
 **Acceptance**
-- `tools/tab-diff <file>:<track>:<bars> <file>:<track>:<bars> …` prints, per bar of the solo, where the files differ in pitch, in rhythm, or in string and fret for the same pitch. Each file gets its own bar range, because sources number bars differently.
-- The list of disputed bars is in `content/TAB-NOTES.md`.
+- `tools/tab-diff <file>:<track>:<bars> <file>:<track>:<bars> …` compares at least two independent local sources. Align the selected passages by musical position, allowing different bar numbers.
+- Separate pitch and rhythm differences from alternate fingerings of the same pitch. Flag an unaligned pickup, missing bar or incompatible repeat structure before it can shift every following comparison.
+- List disputed and unaligned bars in the local notes. Agreement alone does not settle a dispute.
 
 | ID | Work packet | Pts |
 |---|---|---|
-| US-02.1 | `tools/tab-diff`: a Node script using alphaTab to read the files, extract the notes of the given track and bars, and report differences per bar. Tested with Node's built-in test runner on two small hand-written alphaTex snippets that differ in one pitch, one rhythm and one fingering. | 2 |
-| US-02.2 | Run it on the sources. Write the disputed bars into `content/TAB-NOTES.md`, split into pitch or rhythm disputes and fingering-only disputes. | 1 |
+| US-02.1 | Node script with alphaTab. Test identical passages at different bar offsets, a pitch change, a rhythm change, an alternate fingering and a missing bar using original alphaTex fixtures. | 2 |
+| US-02.2 | Run the comparison on the supplied sources and record disputes by category. | 1 |
 
 ---
 
 ## US-03 — The tab is checked by ear against the recording · 3 pts
 
-*As a guitarist, I want every bar of the solo compared with the record at half speed, so that pitches and rhythms are what Friedman actually played.*
+*As a guitarist, I want to check every bar against my recording so I can trust the reference pitches and rhythms.*
 
 **Acceptance**
-- The original recording is in a Logic project, slowed to 50 % or less at original pitch (Varispeed, Speed Only), looped one or two bars at a time.
-- Disputed bars are settled first: for each, the version that matches the record is chosen, or a new one is written.
-- Then every bar of the solo is listened to and marked "agrees" or "differs" in `content/TAB-NOTES.md`. Each difference is logged with the bar, what the tab said and what is heard.
-- All corrections are in the working tab and visible in git history.
+- Loop one or two bars of the supplied recording in Logic at half speed or slower, preserving pitch. Check disputed bars first, then cover the entire selected range.
+- For each bar, record agreement, a correction supported by the supplied material, or an unresolved question with a reason and listening position. Keep gaps explicit.
+- Keep the original file intact. Reopen the working copy and check the affected passages after editing.
 
 | ID | Work packet | Pts |
 |---|---|---|
-| US-03.1 | Listening pass at half speed with the tab open beside Logic: disputed bars first, then every bar. Log every difference in pitch or rhythm. | 2 |
-| US-03.2 | Apply the corrections to the working tab in a tab editor. Commit with the bar numbers in the message. | 1 |
+| US-03.1 | Listen at half speed and log the outcome for each bar in the local notes. | 2 |
+| US-03.2 | Apply supported corrections to the local working copy and verify them on replay. | 1 |
 
 ---
 
-## US-04 — Fingering and technique match how Friedman plays it · 3 pts
+## US-04 — I can see which fingerings and techniques are verified · 3 pts
 
-*As a guitarist, I want the strings, positions, bends and slides to be his, so that I learn the solo the way it is actually played and it becomes playable at full speed.*
-
-Audio shows which pitch was played, not on which string. Positions and technique can only be checked by eye.
+*As a guitarist, I want to distinguish observed fingerings from plausible alternatives before building speed.*
 
 **Acceptance**
-- String and fret choices, bend types and amounts (including pre-bends and releases), slides, vibrato, and picked versus legato notes are compared with video of Friedman playing the solo, and corrected where they differ. The fingering-only disputes from US-02 are settled here.
-- Where no video shows a passage clearly, the fingering most sources agree on is kept and the bar is listed as uncertain.
-- The final tab is tagged `tab-v1` in git.
-- `content/TAB-NOTES.md` lists the bars that remain uncertain, with the reason.
+- Compare string, fret, bends including pre-bends and releases, slides, vibrato and articulation with the supplied video where visible. Record any differences between the performance and the audio reference.
+- Mark obscured passages and choices inferred from pitch alone as uncertain. Keep a reason for every unresolved bar.
+- Check the complete range at full speed. Save the working file and notes together under `content/versions/tab-v1/`. Record a file fingerprint, track and range so US-28 can reproduce the review and US-30 can separate practice histories.
 
 | ID | Work packet | Pts |
 |---|---|---|
-| US-04.1 | Compare positions and technique with video and the sources, phrase by phrase. Correct the working tab. | 2 |
-| US-04.2 | Final read-through of the whole solo against the recording at full speed, list remaining uncertain bars, tag `tab-v1`. | 1 |
+| US-04.1 | Check positions and technique phrase by phrase and record the evidence for changes. | 2 |
+| US-04.2 | Review the range at full speed, list open questions and reopen the saved local `tab-v1` snapshot. | 1 |

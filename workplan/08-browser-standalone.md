@@ -12,9 +12,9 @@ It reuses the UI, the matcher and the practice features unchanged. Only the host
 | Note detection | C++ core in the plugin | The same C++ core compiled to WebAssembly, in an AudioWorklet |
 | Storage | Plugin state and a log file | Browser storage |
 
-**Order:** US-34 to US-36 and US-39 to US-41 need only epic 3 and can be built early if you want the browser version first. US-37 and US-38 need epics 5 and 6.
+**Dependencies** — After epic 3, US-34–36 can open scores, play backing and monitor input. The amp chain (US-39–41) needs US-36. US-37 needs the native reference from US-27. US-38 brings these together with the matcher and practice rules from epics 6–7. Check log persistence and pass summaries once those shared features are available.
 
-**Expect more latency than in Logic.** A browser adds roughly 10 to 30 ms round trip depending on browser and interface. It is playable, and the judging corrects for it, but Logic remains the tighter setup.
+**Latency** — Measure this browser, interface and buffer setup. A timing correction can improve judgement, but the sound the player monitors still has the actual round-trip delay.
 
 **Not included:** the original recording as backing in the browser (it needs a separate sync map), a noise gate, and effects such as delay or reverb.
 
@@ -26,13 +26,13 @@ It reuses the UI, the matcher and the practice features unchanged. Only the host
 
 **Acceptance**
 - `make web` serves the app on `localhost`. It runs with no plugin present.
-- A tab file is loaded by file picker or drag and drop and is still there after a reload.
-- Settings and the practice log persist in the browser.
+- Load a local file by picker or drop. Restore the last valid tab and settings on reload. Reuse US-09 validation and provide a way to forget the saved tab without erasing the practice log.
+- Use the US-30 log format in browser storage, separately from Logic. If storage is unavailable or full, keep the current session usable and clearly mark unsaved changes. No selected files or microphone data leave the device.
 
 | ID | Work packet | Pts |
 |---|---|---|
 | US-34.1 | Browser bridge (third implementation beside plugin and mock) and the `make web` target. Tab file loading, stored in IndexedDB. | 1 |
-| US-34.2 | Settings and practice log in browser storage behind the same bridge calls the plugin uses. vitest for the log store. | 1 |
+| US-34.2 | Store settings and practice summaries through the bridge. Test reload, forgetting a tab, invalid replacement data, denied storage and quota failures. | 1 |
 
 ---
 
@@ -44,12 +44,12 @@ It reuses the UI, the matcher and the practice features unchanged. Only the host
 - Play, stop, and click-on-the-tab to move the playhead. The backing is the tab's other tracks through alphaTab's synth.
 - A tempo control from 25 % to 120 % of the original, in 5 % steps, with pitch unchanged.
 - A loop over selected bars, a count-in, and a metronome that can be switched off.
-- The lead guitar track can be muted in the backing.
-- The cursor, cycle highlight, tempo percentage and pass detection behave exactly as in the plugin, because the player's position is published as the same transport messages.
+- Lead mute affects the backing only. Keep the lead visible and scorable. With no other tracks, allow click-only practice.
+- Publish the same transport events as US-08. Verify cursor, loop highlight, tempo and pass boundaries against the same fixture in both hosts. Count-in never earns credit or creates misses. A seek abandons the current attempt.
 
 | ID | Work packet | Pts |
 |---|---|---|
-| US-35.1 | Enable alphaTab's player with its SoundFont. Play, stop and seek. Publish its position, tempo and loop range as transport messages on the browser bridge. | 2 |
+| US-35.1 | Load alphaTab and its SoundFont from local resources. Enable play when ready. Keep the tab readable and explain a loading failure. Publish position, tempo and range on the bridge. | 2 |
 | US-35.2 | Tempo control, loop by bar selection, count-in, metronome toggle, lead-track mute. | 1 |
 
 ---
@@ -59,14 +59,14 @@ It reuses the UI, the matcher and the practice features unchanged. Only the host
 *As a guitarist, I want to plug into my audio interface and hear myself with low delay, so that I can play along.*
 
 **Acceptance**
-- An input device and channel picker. Echo cancellation, noise suppression and automatic gain are off.
-- The audio context asks for the lowest latency. The page shows an input level meter and the latency the browser reports.
-- Monitoring can be switched on and off.
+- Request input only on a user action. Allow device and channel selection. Request raw audio with echo cancellation, noise suppression and automatic gain off. Inspect the [actual settings](https://developer.mozilla.org/en-US/docs/Web/API/MediaStreamTrack/getSettings) and warn if processing remains enabled.
+- Request low latency, show a dry input level meter with clipping indication and label available browser estimates separately from measured round-trip delay.
+- Start monitoring muted. Switching monitoring off keeps detection available. Disconnecting or stopping input releases the old stream and stops scoring. Permission denial and device removal each offer a recovery action. Tab playback stays usable without input.
 
 | ID | Work packet | Pts |
 |---|---|---|
-| US-36.1 | Guitar input with device picker, raw capture constraints, low-latency audio context, level meter, monitor switch. | 1 |
-| US-36.2 | `docs/browser-setup.md`: recommended browser (Chrome), interface sample rate and buffer, use headphones. Manual check that the latency is playable; write down the measured figure. | 1 |
+| US-36.1 | Build input selection, meter and monitor switch. Test refused permission, missing device, channel selection, device switch and track loss. Verify that retry leaves exactly one active stream. | 1 |
+| US-36.2 | Document Chrome setup with headphones, interface, sample rate and buffer in `docs/browser-setup.md`. Test with the interface, note how delay was measured and record whether monitoring was playable. | 1 |
 
 ---
 
@@ -76,12 +76,12 @@ It reuses the UI, the matcher and the practice features unchanged. Only the host
 
 **Acceptance**
 - `make wasm` builds `plugin/core` with Emscripten behind a small C interface.
-- Fed the same audio, the WebAssembly build produces the same note events as the native build.
+- Feed the same samples as US-27 to both builds at both speeds. Require identical attack order, pitches, gesture flags and matcher results. Allow at most one sample of timestamp difference and one cent of pitch deviation. Report the first mismatch.
 
 | ID | Work packet | Pts |
 |---|---|---|
 | US-37.1 | Emscripten build of `plugin/core` with a C interface (create, process block, read events). `make wasm`. Emscripten is installed as part of this packet. | 2 |
-| US-37.2 | vitest: load the module in Node, feed the fixture audio from US-27, compare with `fixtures/lick.events.json`. | 1 |
+| US-37.2 | Run WebAssembly in Node on the US-27 inputs at both speeds. Compare with fresh native output and the reviewed reference across block sizes. | 1 |
 
 ---
 
@@ -91,13 +91,13 @@ It reuses the UI, the matcher and the practice features unchanged. Only the host
 
 **Acceptance**
 - The detector listens to the dry input, before the amp.
-- Note events carry the player's musical position and arrive on the same bridge messages as in the plugin; overlay, summary, log and ladder work unchanged.
-- Timing is corrected for browser latency.
+- Map [AudioWorklet frame positions](https://developer.mozilla.org/en-US/docs/Web/API/AudioWorkletGlobalScope/currentFrame) to the player timeline. Keep sample positions through delayed message delivery. Reset the mapping on seek, wrap or resume while preserving the previous pass’s pending events.
+- Compare an identical scripted performance in both hosts at 60 % and 100 %, including a tempo change and a loop. Expect the same per-note results and one summary per completed pass. Changing monitor, gain, cabinet or microphone settings leaves detection unchanged.
 
 | ID | Work packet | Pts |
 |---|---|---|
-| US-38.1 | AudioWorklet that runs the WebAssembly detector on the dry input, stamps onsets with the player position, and posts note events to the browser bridge. | 2 |
-| US-38.2 | Latency offset in the browser: default from the audio context's reported input and output latency, and the US-19 calibration run against the browser metronome. | 1 |
+| US-38.1 | Run the compiled detector on dry input. Test the mapping with delayed callbacks, a suspended context and a wrap. Confirm the full bridge path with the original fixture in Chrome. | 2 |
+| US-38.2 | Calibrate with the browser click (US-19). Keep a separate offset for this device and sample rate. Browser [output latency](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/outputLatency) estimates only part of the path. Do not add it again after calibration. | 1 |
 
 ---
 
@@ -108,7 +108,7 @@ It reuses the UI, the matcher and the practice features unchanged. Only the host
 **Acceptance**
 - Signal path: input gain, high-pass to keep the low end tight, drive stage with 4× oversampling, three-band tone stack, master volume.
 - Controls: gain, bass, mid, treble, master, bypass. From clean to high-gain lead.
-- No crackles when turning a control while playing. Settings persist.
+- Manual check with a dry take at clean and high gain. Adjust all controls and toggle bypass during playback. Listen for clicks, check output level and verify settings after reload.
 
 | ID | Work packet | Pts |
 |---|---|---|
@@ -123,12 +123,12 @@ It reuses the UI, the matcher and the practice features unchanged. Only the host
 
 **Acceptance**
 - A 4×12 cabinet as a convolution with an impulse response, after the amp. Bypass switch.
-- The impulse responses are in `content/ir/`, with a note on where they came from.
+- Load user-supplied impulse responses from local `content/ir/` with their provenance. Use synthetic impulses for automated tests. Silence, unreadable files and failed decoding leave the previous cabinet active or the empty cabinet bypassed.
 
 | ID | Work packet | Pts |
 |---|---|---|
-| US-40.1 | Collect a freely available 4×12 impulse response set that has several microphone captures of the same cabinet. Add `content/ir/README.md` with the source. | 1 |
-| US-40.2 | Cabinet stage with a convolver node, loading an impulse response from `content/ir/`. Bypass. | 1 |
+| US-40.1 | Validate a local set of captures of the same 4×12 cabinet and record source, microphone and position locally. Document the expected files and import procedure in `docs/browser-setup.md`. | 1 |
+| US-40.2 | Load the cabinet into a convolver with bypass. Test a synthetic impulse with leading silence, a silent file and a decode error. Check for unintended gain and delay. | 1 |
 
 ---
 
@@ -141,9 +141,9 @@ Each microphone and position is one impulse response of the same cabinet.
 **Acceptance**
 - A microphone selector with at least three options, for example dynamic on-axis, dynamic off-axis, ribbon.
 - Two microphones can be blended with a mix control.
-- Switching does not click.
+- Switch only when a new capture is ready. A slow earlier request cannot override a newer choice. Crossfade without clicks. The two blend endpoints reproduce the selected microphones individually.
 
 | ID | Work packet | Pts |
 |---|---|---|
 | US-41.1 | Microphone selector that swaps impulse responses with a short crossfade. Persisted. | 1 |
-| US-41.2 | Second microphone slot and a blend control between the two. | 1 |
+| US-41.2 | Add a second slot and blend. Test both endpoints, the midpoint, rapid switching and a failed replacement. Check by ear on the same dry performance. | 1 |

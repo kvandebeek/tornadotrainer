@@ -2,17 +2,17 @@
 
 A practice tool for learning Marty Friedman's solo in Megadeth's "Tornado of Souls" (studio version, *Rust in Peace*, 1990).
 
-**Goal:** play the whole solo at full speed without mistakes.
+**Goal** — Play the whole solo at full speed without mistakes. US-32 defines the parts the trainer can verify.
 
 It starts with getting the tablature right (epic 1). The trainer then runs in two places from one codebase: as a plugin inside Logic Pro (built first), and standalone in a browser with its own simple amp, cabinet and microphones (epic 8).
 
-Status of every story and work packet lives in [`../work-progress.html`](../work-progress.html). This folder holds the scope.
+Track packet status in [work-progress.html](../work-progress.html). The [GitHub project review](related-projects.md) links the design decisions to upstream code and tests. The commands and layout below are targets for the planned stories.
 
 ## What you asked for, and where it is covered
 
 | Requirement | Stories |
 |---|---|
-| A very correct tablature of the solo, first | US-01 – US-04, re-checked in US-28 |
+| Check a supplied reference tab before relying on its scores | US-01 – US-04, re-checked in US-28 |
 | See the solo as guitar tablature | US-09 – US-12 |
 | Play at a chosen tempo, slow first, faster when you want | US-13 – US-15 |
 | See what you play versus what the tab says | US-16 – US-27 |
@@ -23,14 +23,14 @@ Status of every story and work packet lives in [`../work-progress.html`](../work
 
 ## Assumptions
 
-1. **Tuning:** E standard (E A D G B E), A4 = 440 Hz. This is the tuning of the studio recording. Megadeth tune lower live in later years; that is not the reference here.
-2. **Original tempo is not hardcoded.** Published figures disagree (about 162 to 196 BPM depending on the transcriber). The tool reads the tempo map from the tab file, and "100 %" means that tempo.
-3. **The tab is sourced online and then verified, not written from memory.** Epic 1 collects several online transcriptions, compares them with each other, and checks the solo against the recording by ear and against video for fingering. You supply the original recording as an audio file.
-4. **Private, non-commercial repo that is not distributed.** Downloaded tabs and the working tab are committed under `content/`. Audio files stay out of git only because of their size.
-5. **Code work never waits on the tab.** Development and tests use a short self-written lick.
-6. **Monophonic detection is enough.** The solo is single-note lines, bends, legato and sweeps. Double stops are judged on either of their notes (see US-23).
-7. **Logic Pro 12, Apple Silicon or Intel Mac, Xcode installed.** CMake, Node and pnpm are already on this machine.
-8. **The browser version targets Chrome on this Mac**, served from `localhost`. It is a second way to run the trainer, not a replacement for Logic: browser audio has more latency.
+1. **Reference tuning** is E standard with no capo, initially A4 = 440 Hz. Check the supplied score and measure the recording offset in US-15.
+2. **Full speed** means 100 % of the reference tempo map at each position. Resolve missing tempo information before awarding speed credit.
+3. **You supply the practice material.** Epic 1 compares local transcriptions and records the evidence from listening and fingering checks.
+4. **This repo is public.** Keep scores, recordings, exports and review notes under ignored `content/`. Local evaluation takes belong under ignored `fixtures/takes/`. Use original fixtures for public tests.
+5. **Software work can start immediately.** Development and tests use short original examples.
+6. **Detection is monophonic.** Either pitch can satisfy a double stop. Feedback cannot verify a particular string, fret or picking hand. The summary identifies targets with limited checks.
+7. **Logic Pro 12 on Mac** is the first target. Check Xcode, CMake, Node and pnpm in US-05. US-28 accepts a supplied isolated stem where Stem Splitter is unavailable.
+8. **Chrome on this Mac** is the standalone target, served on `localhost`. Measure latency separately for each host and audio setup.
 
 ## Architecture
 
@@ -41,7 +41,7 @@ Guitar ─▶ Logic channel strip
             ├─ [Tornado Trainer AU]  ◀── host transport (position in beats, tempo, play state, cycle)
             │      │  audio passes through untouched
             │      │
-            │      ├─ C++ core: pitch detector ─▶ note segmenter ─▶ note events stamped in beats
+            │      ├─ C++ core: pitch detector ─▶ note segmenter ─▶ events stamped in samples
             │      │
             │      └─ Web UI (in the plugin window): alphaTab tablature, cursor,
             │                played-vs-tab overlay, pass summary, practice log
@@ -60,11 +60,11 @@ The UI never talks to Logic or to the browser's audio directly. It talks to a **
 
 Tab display, matching, scoring, the log and the tempo ladder are written once and run on all three.
 
-Three rules keep it small:
+### Shared rules for the two hosts
 
-- **Musical time is the only clock.** Everything is compared in beats (PPQ) from the host's playhead. A slower tempo needs no special handling: the same beat positions simply arrive later.
-- **The plugin never controls Logic.** An Audio Unit cannot set host tempo or move the cycle. You set tempo and loop in Logic; the plugin follows and reports. In the browser the page has its own tempo and loop controls.
-- **C++ hears, TypeScript judges.** C++ only turns audio into note events. Everything that needs the tab (expected notes, matching, scoring) is TypeScript, so it is testable without audio and without Logic.
+- **Use a single playback map.** Bar labels are one-based and the selected last bar is included. Internally use `[start, end)` in playback ticks, with a separate occurrence for each repeat. A host quarter note maps to [960 alphaTab ticks](https://github.com/CoderLine/alphaTab/blob/38f347e625227844fa2bc74741559a2a61dafe0d/packages/alphatab/src/midi/MidiUtils.ts#L8). Use actual tempo segments to convert between musical position and elapsed milliseconds.
+- **Logic owns its transport.** The player sets tempo and cycle in Logic. The browser has its own controls. Both bridges signal play, stop, seek and loop wraps explicitly.
+- **Capture first, judge later.** The C++ core reports attacks, pitch movement and duration in samples. Each host maps sample time to the musical timeline. TypeScript matches events against the tab and scores passes. UI refresh timing never determines a hit.
 
 ### Stack
 
@@ -73,7 +73,7 @@ Three rules keep it small:
 | Plugin | JUCE 8, C++20, CMake, Audio Unit effect (`aufx`) | Standard route to a Logic plugin; gives host transport and a WebView editor |
 | DSP core | Plain C++ with no JUCE dependency | Unit-testable, reusable in the offline WAV harness and as WebAssembly |
 | UI | TypeScript, Vite, inside JUCE's `WebBrowserComponent` | Lets us use alphaTab instead of writing a tab parser and renderer |
-| Tablature | alphaTab 1.6 or later | Reads Guitar Pro and MusicXML, renders tab, exposes the note model and on-screen note positions, generates MIDI, has a player for the browser version |
+| Tablature | Pinned alphaTab version (1.6 or later) | Reads Guitar Pro and MusicXML, renders tab, exposes the note model and on-screen note positions, generates MIDI, has a player for the browser version |
 | Browser audio | Web Audio API, AudioWorklet, Emscripten | Amp, cabinet and microphones from standard nodes; the detector core is reused as WebAssembly instead of being rewritten |
 | Tests | Catch2 (C++), vitest (TS), `auval` | See the test policy below |
 
@@ -85,13 +85,13 @@ Three rules keep it small:
 
 ### Main risk and fallback
 
-A web view inside an Audio Unit under Logic is the one unproven piece. The JUCE forum has a thread about WebView failing under AUv2 in an early JUCE 8 build. **US-07 is a spike that settles this before anything is built on it.** If it fails, the fallback is: the plugin serves the same UI on `localhost` and you open it in a browser window. Because of the bridge, the UI code does not change.
+US-07 checks the embedded web view under Logic before the tab UI depends on it. If that fails, the plugin serves the same UI over loopback for a browser window. Logic still owns the transport and audio in this fallback. Epic 8 is the independent browser host.
 
 Record the outcome of US-07 here:
 
 > **Decision (US-07):** _pending_
 
-## Scoring
+## Story estimates
 
 One scale for stories and work packets.
 
@@ -121,19 +121,19 @@ One scale for stories and work packets.
 
 Stories are numbered in build order. Each epic leaves something you can use or see:
 
-- After epic 1: a verified tab of the solo, tagged `tab-v1`. You can already practise from it in any tab viewer.
+- Epic 1 leaves a local `tab-v1` reference and a record of unresolved bars.
 - After epic 2: the plugin sits on your guitar track and shows Logic's position.
 - After epic 3: the solo scrolls as tab in time with Logic.
 - After epic 4: you can play along at any tempo, with a backing track. The tool is already useful for practice here.
 - After epic 5: the plugin shows the notes it hears.
 - After epic 6: right and wrong notes light up on the tab, and the tab has had its detector check.
 - After epic 7: passes are scored and logged, and the tool tells you when the goal is reached.
-- After epic 8: all of the above also runs in a browser, with a built-in guitar tone.
+- Epic 8 adds standalone practice with synthesised backing and a built-in guitar tone.
 
 Two things can move:
 
-- Epic 1 is mostly listening and watching by you. Epic 2 is code with no dependency on the tab, so the two can run side by side.
-- Epic 8 does not have to wait until the end. Its tone and transport stories (US-34 to US-36, US-39 to US-41) need only epic 3.
+- Epic 1 and epic 2 can run together. US-02 runs its own Node tests until the US-05 test target includes them. US-09 can be exercised on fixtures while the final reference check remains pending.
+- After epic 3 work can begin on the browser’s display, backing and input. Scoring and history still require the shared features in epics 5–7. See [epic 8](08-browser-standalone.md) for the dependencies.
 
 ## Test policy
 
@@ -144,34 +144,33 @@ Enough to trust the parts that are easy to get wrong, and no more.
 | Tab comparison tool | Node test on two small hand-written tabs (US-02) | A wrong diff would hide tab errors |
 | Pitch detector, note segmenter | Catch2 on synthesized audio | Pure maths, many edge cases, awkward to debug inside Logic |
 | Position mapping, expected notes, matcher, pass and ladder rules | vitest on a self-written fixture lick | Pure functions that decide what counts as a mistake |
-| Detector and matcher together | One end-to-end test through a golden file (US-27) | Catches drift between the C++ and TypeScript sides |
-| WebAssembly detector | Same golden file, run in Node (US-37) | Proves the browser hears what the plugin hears |
-| Amp drive curve | vitest on the pure function | The one piece of amp maths that can be wrong without being audible at once |
+| Detector and matcher together | Compare fresh native output to reviewed events and run it through the matcher at two speeds (US-27) | Prevents a stale test file from hiding changes |
+| WebAssembly detector | Replay identical input in Node (US-37), then check the AudioWorklet clock in Chrome (US-38) | Separates detector differences from browser timing errors |
+| Browser audio | Test capture errors, drive curve and cabinet loading with synthetic inputs | Exercises failure paths without hardware |
 | Plugin validity | `auval` | Logic refuses plugins that fail it |
 | UI rendering, Logic behaviour | Manual check listed in the story | Automating a DAW and a web view costs more than it saves |
 
-Not tested: JUCE and alphaTab themselves, layout and styling, file dialogs, the sound of the amp chain (judged by ear).
+Test the integration with JUCE and alphaTab. Judge readability, guitar tone and responsiveness on the target setup. Record the platform and result of each manual check. Missing hardware or private takes leave those checks pending.
 
-`make test` runs every automated test. There is no CI; this is a private single-user repo.
+From US-05, `make test` runs the automated suite locally. Real takes are optional for that suite and required for US-21. Keep synthetic and real results separate.
 
 ## Definition of done, per packet
 
-1. The code is written and `make test` passes. For packets without code (listening, collecting, documenting), the story's acceptance points are met.
+1. Meet the packet’s acceptance criteria. For code, run its tests and `make test` once available.
 2. Any manual check named in the story has been done.
 3. The packet's status is changed in `work-progress.html`.
-4. One commit, with the packet ID in the message.
+4. Commit the packet ID and the tracker change with the work. For local-only checks, commit just the status and any non-sensitive findings.
 
 ## Repo layout (target)
 
 ```
-content/         working tab and TAB-NOTES.md, sources/ (downloaded tabs), ir/ (cabinet impulse responses);
-                 audio and stems/ are git-ignored
+content/         ignored local scores, sources, audio, stems, MIDI, IRs, versions and TAB-NOTES.md
 plugin/          JUCE Audio Unit
   core/          DSP with no JUCE dependency: pitch detector, segmenter
   tests/         Catch2
 ui/              TypeScript app: bridge, tab, compare, practice, amp (browser only)
 tools/           tab-diff, tab2midi, detect-wav, tab-check
-fixtures/        lick.alphatex, golden note events
+fixtures/        original lick.alphatex and reviewed events, with local takes/ ignored
 docs/            logic-setup.md, browser-setup.md
 workplan/        this folder
 work-progress.html
@@ -179,7 +178,9 @@ work-progress.html
 
 ## Sources
 
-- Tuning: [Ultimate Guitar tab listing](https://pt.ultimate-guitar.com/tab/megadeth/tornado-of-souls-tabs-163646), [Wikipedia: Tornado of Souls](https://en.wikipedia.com/wiki/Tornado_of_Souls)
-- alphaTab external time sync (release 1.6): [Audio & Video Sync guide](https://alphatab.net/docs/guides/audio-video-sync), [PlayerMode reference](https://alphatab.net/docs/reference/types/playermode/)
-- WebView risk: [JUCE forum: WebView not working under AUv2](https://forum.juce.com/t/juce8-webview-not-working-under-auv2/61415)
-- Logic tempo following: [Apple: Flex & Follow setting for audio regions](https://help.apple.com/logicpro/mac/10.4/en.lproj/lgcpb7abb9cc.html)
+- [Related projects and source-level examples](related-projects.md)
+- [JUCE playhead fields](https://docs.juce.com/master/classjuce_1_1AudioPlayHead_1_1PositionInfo.html)
+- [alphaTab playback range](https://alphatab.net/docs/reference/api/playbackrange/), [tick position](https://alphatab.net/docs/reference/api/tickposition/) and [audio sync](https://alphatab.net/docs/guides/audio-video-sync/)
+- [Historical discussion of JUCE AUv2 views](https://forum.juce.com/t/juce8-webview-not-working-under-auv2/61415)
+- Apple’s guides to [Varispeed](https://support.apple.com/guide/logicpro/lgcp1cc678a7/mac), [Flex & Follow](https://support.apple.com/en-is/guide/logicpro/lgcpb7abb9cc/mac) and [Stem Splitter](https://support.apple.com/guide/logicpro/lgcp61bae908/mac)
+- MDN on [capture settings](https://developer.mozilla.org/en-US/docs/Web/API/MediaStreamTrack/getSettings), [output latency](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/outputLatency) and [AudioWorklet frame position](https://developer.mozilla.org/en-US/docs/Web/API/AudioWorkletGlobalScope/currentFrame)
