@@ -34,10 +34,11 @@ test: native-test deps
 install: build
 	codesign --force --sign - "$(PLUGIN)"
 	ditto "$(PLUGIN)" "$(INSTALLED)"
+	touch "$(INSTALLED)" "$(HOME)/Library/Audio/Plug-Ins/Components"
 	codesign --verify --strict "$(INSTALLED)"
 
 validate:
-	auval -v aufx TnTr Kvdb
+	auval -v aufx TnTr Kvda
 
 .PHONY: verify-audio
 verify-audio:

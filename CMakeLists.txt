@@ -23,10 +23,10 @@ add_test(NAME core COMMAND core_tests)
 if(APPLE)
     juce_add_binary_data(PracticeResources SOURCES "${CMAKE_BINARY_DIR}/ui.zip")
     juce_add_plugin(TornadoTrainer
-        COMPANY_NAME "KVDB"
-        BUNDLE_ID "be.kvandebeek.tornadotrainer"
+        COMPANY_NAME "KVDB Audio"
+        BUNDLE_ID "be.kvdaudio.TornadoTrainer"
         PRODUCT_NAME "Tornado Trainer"
-        PLUGIN_MANUFACTURER_CODE Kvdb
+        PLUGIN_MANUFACTURER_CODE Kvda
         PLUGIN_CODE TnTr
         FORMATS AU
         AU_MAIN_TYPE kAudioUnitType_Effect

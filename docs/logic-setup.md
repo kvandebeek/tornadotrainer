@@ -1,8 +1,8 @@
 # Logic Pro setup
 
 1. Follow the [build instructions](build.md). Run `make install` from the repository root to build, ad-hoc sign and copy **Tornado Trainer.component** to your own `~/Library/Audio/Plug-Ins/Components`. This replaces the development copy at that path. Reopen the host after updating the plug-in.
-2. Run `make validate` and `make verify-audio`. If the first validation immediately after installation says it cannot find the component, give macOS time to register it and retry. The Audio Unit identifier is `aufx TnTr Kvdb`.
-3. In Logic, choose **Audio FX → Audio Units → KVDB → Tornado Trainer** on a mono or stereo guitar channel, above the amp sim. Enable input monitoring on that track. Keep Logic in charge of tempo, playback and cycle.
+2. Run `make validate` and `make verify-audio`. If the first validation immediately after installation says it cannot find the component, give macOS time to register it and retry. The Audio Unit identifier is `aufx TnTr Kvda`.
+3. In Logic, choose **Audio FX → Audio Units → KVDB Audio → Tornado Trainer** on a mono or stereo guitar channel, above the amp sim. Enable input monitoring on that track. Keep Logic in charge of tempo, playback and cycle.
 4. To remove the development copy, close the host and move just `Tornado Trainer.component` out of the user Components folder.
 
 ## Checks on this Mac

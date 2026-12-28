@@ -88,7 +88,7 @@ void verify(AudioComponent component, UInt32 channels)
 
 int main()
 {
-    const AudioComponentDescription description { kAudioUnitType_Effect, 'TnTr', 'Kvdb', 0, 0 };
+    const AudioComponentDescription description { kAudioUnitType_Effect, 'TnTr', 'Kvda', 0, 0 };
     const auto component = AudioComponentFindNext(nullptr, &description);
     if (!component) check(kAudio_ParamError, "AU not registered, run make install first");
     verify(component, 1);
