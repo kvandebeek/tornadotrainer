@@ -6,7 +6,7 @@ A practice tool for learning Marty Friedman's solo in Megadeth's "Tornado of Sou
 
 It starts with getting the tablature right (epic 1). The trainer then runs in two places from one codebase: as a plugin inside Logic Pro (built first), and standalone in a browser with its own simple amp, cabinet and microphones (epic 8).
 
-Track packet status in [work-progress.html](../work-progress.html). The [GitHub project review](related-projects.md) links the design decisions to upstream code and tests. The commands and layout below are targets for the planned stories.
+Track packet status in [work-progress.html](../work-progress.html). The [GitHub project review](related-projects.md) links the design decisions to upstream code and tests. See [build instructions](../docs/build.md) and [Logic setup](../docs/logic-setup.md) for what runs today.
 
 ## What you asked for, and where it is covered
 
@@ -90,7 +90,7 @@ US-07 checks the embedded web view under Logic before the tab UI depends on it. 
 
 Record the outcome of US-07 here:
 
-> **US-07, 2026-12-28** — Continue with the embedded WebView for development. The installed AU on macOS 27.2.1 (Apple silicon, JUCE 8.0.18-security) loaded the local alphaTab exercise in the Cocoa test host. The test received host tempo, position and cycle in two isolated editors across five reopenings. The host supplied quarter notes, meter and the last downbeat but no bar count. Logic Pro 12.0 project reload and LCD checks remain open. See [the Logic checklist](../docs/logic-setup.md).
+> **US-07 decision, 2026-12-28** — Keep the embedded WebView. Logic Pro 12.0 on macOS 27.2.1 (Apple silicon, JUCE 8.0.18-security) loaded the local exercise with the servers stopped, displayed two inserts and reopened the project. During playback the editor received quarter notes, tempo, meter, playing state and cycle bounds. The installed Cocoa harness independently checked two clocks, two input pitches and five reopenings. Bar numbers can be approximate. See [test results and remaining checks](../docs/logic-setup.md).
 
 ## Story estimates
 

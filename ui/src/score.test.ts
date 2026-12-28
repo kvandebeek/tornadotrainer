@@ -1,3 +1,4 @@
+import { exporter, Settings } from "@coderline/alphatab/core"
 import { expect, test } from 'vitest'
 import exercise from '../../fixtures/lick.alphatex?raw'
 import { at, cycleTicks, fingerLabel, following, hostTick, marker, pitchReading, readScore, selectTrack, tuningName } from './score'
@@ -66,4 +67,33 @@ test('detected pitch uses concert A and clears on unavailable input', () => {
   expect(pitchReading(440 * 2 ** (17 / 1200))).toBe('A4  +17¢')
   expect(pitchReading(82.4069)).toBe('E2  0¢')
   expect(pitchReading()).toBe('—')
+})
+
+test('the original study opens from Guitar Pro 7 bytes', () => {
+  const bytes = new exporter.Gp7Exporter().export(study.score, new Settings())
+  const guitarPro = readScore(bytes, 'study.gp')
+  expect(guitarPro.bars).toHaveLength(4)
+  expect(guitarPro.cues).toHaveLength(32)
+  expect(marker(guitarPro.cues[6])).toEqual([1, 8, 4])
+})
+
+test('a MusicXML staff with six tuned strings supplies the written fret', () => {
+  const strings = ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'].map(([step, octave], index) =>
+    '<staff-tuning line="' + (index + 1) + '"><tuning-step>' + step + '</tuning-step>' +
+    '<tuning-octave>' + octave + '</tuning-octave></staff-tuning>').join('')
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+    <score-partwise version="3.1">
+      <part-list><score-part id="P1"><part-name>Guitar</part-name></score-part></part-list>
+      <part id="P1"><measure number="1">
+        <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time>
+          <clef><sign>TAB</sign><line>5</line></clef>
+          <staff-details><staff-lines>6</staff-lines>${strings}</staff-details>
+        </attributes>
+        <note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><type>whole</type>
+          <notations><technical><string>1</string><fret>3</fret></technical></notations></note>
+      </measure></part>
+    </score-partwise>`
+  const xmlStudy = readScore(new TextEncoder().encode(xml), 'single.musicxml')
+  expect(xmlStudy.tuning).toBe('E standard')
+  expect(marker(xmlStudy.cues[0])?.slice(0, 2)).toEqual([0, 3])
 })

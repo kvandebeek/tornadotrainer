@@ -138,6 +138,8 @@ struct Host
                 "document.getElementById('cycle')?.textContent,"
                 "document.getElementById('heard')?.textContent,"
                 "document.fonts.check('16px Inter'),"
+                "document.getElementById('sync')?.textContent,"
+                "document.getElementById('align')?.disabled,"
                 "document.body?.innerText.slice(0,120)].join('|')";
             __block NSString* result = nil;
             for (int attempt = 0; attempt < 50; ++attempt)
@@ -151,6 +153,11 @@ struct Host
                     done = true;
                 }];
                 for (int i = 0; !done && i < 50; ++i) pump(.01);
+                if (done && tempo == 0 && [result hasPrefix:@"—|—|1|—|Cycle —|—|true|Idle · play or monitor|true|"])
+                {
+                    std::puts("Idle: stopped host position, pitch and cycle cleared, alignment disabled");
+                    return;
+                }
                 if (done && [result hasPrefix:[NSString stringWithFormat:@"%.0f|", tempo]]
                     && [result containsString:@"|1|"] && [result containsString:@"0–16 QN"]
                     && [result containsString:@"|true|"] && (!pitch || [result containsString:pitch]))
@@ -226,6 +233,9 @@ int main(int argc, char** argv)
                 a.expect(120, @"|A4 ");
                 a.snapshot([NSString stringWithUTF8String:argv[1]]);
             }
+            a.expect(0);
+            a.render(2, 112);
+            a.expect(112, @"|A4 ");
             a.close();
         }
         for (int i = 1; i <= 5; ++i)
@@ -234,6 +244,7 @@ int main(int argc, char** argv)
                 a.render(i, 105 + i);
                 a.open();
                 a.expect(105 + i);
+                b.render(5, 151);
                 b.expect(151);
                 a.close();
             }

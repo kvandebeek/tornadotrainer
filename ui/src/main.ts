@@ -99,13 +99,14 @@ async function start() {
     show('position', barBeat(frame))
     show('tempo', frame.bpm ? String(Math.round(frame.bpm * 10) / 10) : '—')
     show('meter', frame.meter?.join('/') ?? '—')
-    show('sync', frame.playing === undefined || ppq === undefined ? 'Position unavailable'
+    show('sync', missing ? 'Idle · play or monitor' : frame.playing === undefined || ppq === undefined ? 'Position unavailable'
       : tick < 0 ? 'Lead-in' : tick >= study.end ? 'End of tab' : frame.playing ? 'Playing' : 'Stopped')
     el('sync').dataset.playing = String(frame.playing === true)
     show('cycle', frame.looping === false ? 'Cycle off' : frame.cycle ? frame.cycle.map(n =>
       Number(n.toFixed(2))).join('–') + ' QN' : 'Cycle —')
     show('alignment', 'First downbeat at ' + Number(offset.toFixed(3)) + ' QN')
-    button('align').disabled = ppq === undefined
+    // The initial snapshot may have been produced before the window opened.
+    button('align').disabled = ppq === undefined || frame.change === 'sync'
     if (!host) {
       const playing = !!frame.playing
       el('play').setAttribute('aria-label', playing ? 'Pause' : 'Play')
@@ -168,13 +169,12 @@ async function start() {
   load(study)
   if (host) {
     connect(receive, host)
-    // An idle AU may stop receiving callbacks entirely. Do not leave a
-    // moving cursor or an old peak on screen when that happens.
+    // Logic also suspends stopped tracks. Its LCD can move without any
+    // audio callbacks, so the last position is no longer safe to align to.
     window.setInterval(() => {
       if (!missing && now() - lastFrame > 500) {
         missing = true
-        frame = frame.playing ? { sequence: frame.sequence, dropped: frame.dropped, change: 'unavailable' }
-          : { ...frame, peak: undefined, frequency: undefined, confidence: undefined }
+        frame = { sequence: frame.sequence, dropped: frame.dropped, change: 'unavailable' }
         update(true)
       }
     }, 250)

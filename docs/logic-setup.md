@@ -9,19 +9,21 @@
 
 The registered effect passed Apple’s AU validator. The separate AudioToolbox harness opened it without an editor, sent an impulse and an independent second channel at 48 kHz, and checked every output sample at sizes 1, 32, 63, 128, 256, 511 and 1024. Both mono and stereo were bit-identical with zero reported latency. Neither test requires a microphone or a connected guitar.
 
-Pending in Logic Pro 12.0 on macOS 27.2.1 with JUCE 8.0.18-security
+### Logic Pro 12.0, macOS 27.2.1, JUCE 8.0.18-security
 
-- Compare monitored guitar with bypass before the amp sim. Test mono and stereo.
-- Check time, tempo, play state, cycle, seeks and wraps against the LCD. Record which position fields the host supplies.
-- Open two instances on different tracks, close and reopen the editor five times, then save and reload a test project. Check for cross-talk, stale values or a blank view with the development server stopped.
+On 28 December 2026 the embedded view loaded from the installed component with both web servers stopped. Logic listed the effect under KVDB Audio. The test project used a mono audio channel and Stereo Out with one instance on each. A local 220 Hz test signal on the track registered as A3 at zero cents around −58 dBFS with the output muted. The editor displayed 120 BPM, 4/4, playing state and a cycle of 0–16 quarter notes. The tab cursor, neck and finger diagram were visible. Five window reopenings and a full project close and reload completed. After reopening, the view again displayed the exercise, moving position and cycle off.
+
+The bar display was marked approximate. The test did not establish exact bar numbering across meter changes. On a stopped track the LCD moved back to bar 1 while the last processed position was bar 4. The follow-up build clears stale transport fields and disables alignment after audio callbacks stop. The independent installed-editor check verifies idle and resume. Repeat this specific check in Logic with a live input.
+
+The selected interface was unavailable. The monitored dry guitar and bypass listening check, comparison with the LCD during manual jumps and exact cycle boundaries, and real instrument pitch tests are still open.
 
 ## Practice screen
 
-The default original exercise starts at the host's quarter-note position zero. Use **Set first downbeat here** at the first full bar to move it. A pickup precedes the anchor. Cycle bounds and the anchor are in quarter notes (QN). An approximate bar number has an ≈ prefix when the host omits the bar count or downbeat. A dash means information is unavailable. Before and after the score there is no active fret. The editor displays the host's latest audio-block snapshot, so idle channels may stop updating.
+The default original exercise starts at the host's quarter-note position zero. Use **Set first downbeat here** at the first full bar to move it. A pickup precedes the anchor. Cycle bounds and the anchor are in quarter notes (QN). An approximate bar number has an ≈ prefix when the host omits the bar count or downbeat. A dash means information is unavailable. Before and after the score there is no active fret. When Logic suspends the channel, the display switches to **Idle**. Start playback or enable monitoring to refresh it.
 
 **Open tab** reads a local Guitar Pro, MusicXML or alphaTex file for the current editor session. Choose a six-string guitar track with string and fret information in its first voice. The cursor follows the first voice. The hand shows the supplied fretting finger for a single note. Missing guidance reads **Unknown**. Chords stay visible in the score without a single-finger recommendation. File, alignment and zoom are temporary in this build.
 
-For an independent editor check in a logged-in desktop session, run `make verify-editor` after installing. This opens two test windows with simulated host callbacks and compares the embedded WebKit results after reopening the first editor five times. No Logic project or audio interface is involved.
+For an independent editor check in a logged-in desktop session, run `make verify-editor` after installing. This opens two test windows with simulated host callbacks and compares the embedded WebKit results after reopening the first editor five times. It writes a screenshot to `build/editor.png`. No Logic project or audio interface is involved.
 
 ## Input and pitch
 
