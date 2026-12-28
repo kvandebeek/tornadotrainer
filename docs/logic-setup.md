@@ -22,3 +22,9 @@ The default original exercise starts at the host's quarter-note position zero. U
 **Open tab** reads a local Guitar Pro, MusicXML or alphaTex file for the current editor session. Choose a six-string guitar track with string and fret information in its first voice. The cursor follows the first voice. The hand shows the supplied fretting finger for a single note. Missing guidance reads **Unknown**. Chords stay visible in the score without a single-finger recommendation. File, alignment and zoom are temporary in this build.
 
 For an independent editor check in a logged-in desktop session, run `make verify-editor` after installing. This opens two test windows with simulated host callbacks and compares the embedded WebKit results after reopening the first editor five times. No Logic project or audio interface is involved.
+
+## Input and pitch
+
+**Input** shows the peak across channels in the latest processed block. **Heard · L** shows the detected note and cents from A4 = 440 Hz. The detector listens to the mono input or the left channel of a stereo track. Put the dry guitar there, before distortion, harmony or the amp sim. This is a live monophonic reading. It does not identify a physical string, fret or finger, distinguish attacks or award a score.
+
+The YIN detector uses roughly 27 ms of history and a 5 ms hop. It averages small groups of samples at higher input rates. A frame below −80 dBFS RMS or without a reliable period clears the reading. Tests cover each of 49 semitones from E2 through E6 at 44.1, 48 and 96 kHz with clean, harmonic-rich and weak-fundamental inputs, plus silence, seeded noise and reinitialization. The installed AU editor test feeds 440 and 110 Hz through independent instances. Tests with the actual dry guitar, bends and ringing strings remain open.

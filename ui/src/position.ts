@@ -10,6 +10,8 @@ export interface Position {
   looping?: boolean
   cycle?: [number, number]
   peak?: number
+  frequency?: number
+  confidence?: number
 }
 
 export function barBeat(p: Position): string {

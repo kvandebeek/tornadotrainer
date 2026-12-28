@@ -49,6 +49,11 @@ juce::var message(const tornado::Frame& frame)
     if (p.meter) object->setProperty("meter", Array<var> { p.meter->at(0), p.meter->at(1) });
     if (p.cycle) object->setProperty("cycle", Array<var> { p.cycle->at(0), p.cycle->at(1) });
     if (frame.sequence && std::isfinite(p.peak)) object->setProperty("peak", p.peak);
+    if (p.pitch)
+    {
+        object->setProperty("frequency", p.pitch->hz);
+        object->setProperty("confidence", p.pitch->confidence);
+    }
     const char* names[] = { "none", "play", "stop", "seek", "wrap", "unavailable", "sync" };
     object->setProperty("change", names[static_cast<int>(frame.change)]);
     return object.get();

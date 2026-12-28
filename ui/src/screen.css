@@ -67,3 +67,11 @@ footer { flex-wrap: wrap }
   footer { padding-block: 12px; gap: 6px }
   #source { margin: 0 }
 }
+#heard { color: var(--green); min-width: 6.4em; font-size: 21px; line-height: 31px; letter-spacing: -.025em }
+[data-host=logic] .study { flex-basis: 236px }
+[data-host=logic] .readouts { gap: 16px }
+[data-host=logic] .readouts > div { padding-left: 16px }
+@media (max-width: 980px) {
+  [data-host=logic] .study { flex-basis: 55% }
+  [data-host=logic] .readouts { width: 100%; justify-content: space-evenly }
+}

@@ -30,6 +30,14 @@ export function pitchName(midiNote: number) {
     + (Math.floor(midiNote / 12) - 1)
 }
 
+export function pitchReading(hz?: number) {
+  if (!hz || hz <= 0 || !Number.isFinite(hz)) return '—'
+  const value = 69 + 12 * Math.log2(hz / 440)
+  const closest = Math.round(value)
+  const cents = Math.round((value - closest) * 100)
+  return pitchName(closest) + '  ' + (cents > 0 ? '+' : '') + cents + '¢'
+}
+
 export function tuningName(notes: number[], capo: number) {
   if (!capo && notes.join() === '64,59,55,50,45,40') return 'E standard'
   return [...notes].reverse().map(pitchName).join(' ') + ' · Capo ' + capo

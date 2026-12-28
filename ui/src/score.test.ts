@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import exercise from '../../fixtures/lick.alphatex?raw'
-import { at, cycleTicks, fingerLabel, following, hostTick, marker, readScore, selectTrack, tuningName } from './score'
+import { at, cycleTicks, fingerLabel, following, hostTick, marker, pitchReading, readScore, selectTrack, tuningName } from './score'
 
 const read = (text: string) => readScore(new TextEncoder().encode(text), 'study.alphatex')
 const study = read(exercise)
@@ -59,4 +59,11 @@ test('warn about nonstandard tuning and reject missing tracks and invalid files'
   expect(tuningName([64, 59, 55, 50, 45, 38], 1)).toBe('D2 A2 D3 G3 B3 E4 · Capo 1')
   expect(() => selectTrack(study.score, 55)).toThrow()
   expect(() => readScore(new Uint8Array([0, 1, 2]), 'invalid.gp5')).toThrow()
+})
+
+test('detected pitch uses concert A and clears on unavailable input', () => {
+  expect(pitchReading(440)).toBe('A4  0¢')
+  expect(pitchReading(440 * 2 ** (17 / 1200))).toBe('A4  +17¢')
+  expect(pitchReading(82.4069)).toBe('E2  0¢')
+  expect(pitchReading()).toBe('—')
 })

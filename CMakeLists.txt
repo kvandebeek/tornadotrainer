@@ -15,7 +15,7 @@ FetchContent_Declare(Catch2
 FetchContent_MakeAvailable(JUCE Catch2)
 
 enable_testing()
-add_executable(core_tests plugin/tests/CoreTests.cpp)
+add_executable(core_tests plugin/tests/CoreTests.cpp plugin/tests/PitchTests.cpp)
 target_include_directories(core_tests PRIVATE plugin/core)
 target_link_libraries(core_tests PRIVATE Catch2::Catch2WithMain)
 add_test(NAME core COMMAND core_tests)

@@ -11,6 +11,7 @@ Trainer::Trainer()
 void Trainer::prepareToPlay(double sampleRate, int)
 {
     transport.prepare(sampleRate);
+    detector.prepare(sampleRate);
 }
 
 bool Trainer::isBusesLayoutSupported(const BusesLayout& layout) const
@@ -45,6 +46,10 @@ void Trainer::processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer&)
     // JUCE supplies the input in the output buffer. Never take a write pointer.
     for (int c = 0; c < audio.getNumChannels(); ++c)
         p.peak = std::max(p.peak, tornado::peak({ audio.getReadPointer(c), size_t(audio.getNumSamples()) }));
+    // A stereo host may duplicate a mono guitar. Use the left input to
+    // avoid cancelling polarity-inverted channels or switching mid-note.
+    if (audio.getNumChannels() && audio.getNumSamples())
+        p.pitch = detector.push({ audio.getReadPointer(0), size_t(audio.getNumSamples()) });
     transport.publish(p, audio.getNumSamples());
 }
 

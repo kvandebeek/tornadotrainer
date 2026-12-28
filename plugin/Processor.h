@@ -25,4 +25,7 @@ public:
     void setStateInformation(const void*, int) override {}
 
     tornado::Transport transport;
+
+private:
+    tornado::PitchDetector detector;
 };

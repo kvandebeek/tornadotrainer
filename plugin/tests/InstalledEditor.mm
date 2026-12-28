@@ -3,7 +3,8 @@
 #import <WebKit/WebKit.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <AudioToolbox/AUCocoaUIView.h>
-#include <array>
+#include <cmath>
+#include <numbers>
 #include <cstdio>
 #include <cstdlib>
 
@@ -35,6 +36,8 @@ struct Host
     NSWindow* window = nil;
     double ppq = 0;
     double bpm = 120;
+    double rate = 0, tone = 0;
+    int64_t cursor = 0;
 
     explicit Host(AudioComponent component)
     {
@@ -67,15 +70,24 @@ struct Host
         };
         check(AudioUnitSetProperty(unit, kAudioUnitProperty_HostCallbacks, kAudioUnitScope_Global,
                                    0, &callbacks, sizeof(callbacks)), "host callbacks");
+        UInt32 size = sizeof(rate);
+        check(AudioUnitGetProperty(unit, kAudioUnitProperty_SampleRate, kAudioUnitScope_Output,
+                                   0, &rate, &size), "sample rate");
         AURenderCallbackStruct input {};
-        input.inputProc = [](void*, AudioUnitRenderActionFlags*, const AudioTimeStamp*, UInt32,
-                             UInt32, AudioBufferList* buffers) -> OSStatus {
+        input.inputProcRefCon = this;
+        input.inputProc = [](void* data, AudioUnitRenderActionFlags*, const AudioTimeStamp*, UInt32,
+                             UInt32 frames, AudioBufferList* buffers) -> OSStatus {
+            auto* host = static_cast<Host*>(data);
+            const double step = 2 * std::numbers::pi * host->tone / host->rate;
             for (UInt32 i = 0; i < buffers->mNumberBuffers; ++i)
             {
                 auto& b = buffers->mBuffers[i];
                 if (!b.mData) return kAudio_ParamError;
-                memset(b.mData, 0, b.mDataByteSize);
+                auto* samples = static_cast<float*>(b.mData);
+                for (UInt32 j = 0; j < frames; ++j)
+                    samples[j] = float(.25 * std::sin(step * (host->cursor + j)));
             }
+            host->cursor += frames;
             return noErr;
         };
         check(AudioUnitSetProperty(unit, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input,
@@ -89,7 +101,7 @@ struct Host
         bpm = tempo;
         AudioTimeStamp time {};
         time.mFlags = kAudioTimeStampSampleTimeValid;
-        time.mSampleTime = position * 22050;
+        time.mSampleTime = double(cursor);
         float l[128] {}, r[128] {};
         struct { UInt32 count; AudioBuffer data[2]; } output { 2, {{1, sizeof(l), l}, {1, sizeof(r), r}} };
         AudioUnitRenderActionFlags flags = 0;
@@ -116,7 +128,7 @@ struct Host
         [window orderBack:nil];
     }
 
-    void expect(double tempo)
+    void expect(double tempo, NSString* pitch = nil)
     {
         @autoreleasepool {
             NSString* script = @"[document.getElementById('tempo')?.textContent,"
@@ -124,6 +136,8 @@ struct Host
                 "document.querySelectorAll('.at-surface svg').length,"
                 "document.getElementById('suggestion')?.textContent,"
                 "document.getElementById('cycle')?.textContent,"
+                "document.getElementById('heard')?.textContent,"
+                "document.fonts.check('16px Inter'),"
                 "document.body?.innerText.slice(0,120)].join('|')";
             __block NSString* result = nil;
             for (int attempt = 0; attempt < 50; ++attempt)
@@ -138,7 +152,8 @@ struct Host
                 }];
                 for (int i = 0; !done && i < 50; ++i) pump(.01);
                 if (done && [result hasPrefix:[NSString stringWithFormat:@"%.0f|", tempo]]
-                    && [result containsString:@"|1|"] && [result containsString:@"0–16 QN"])
+                    && [result containsString:@"|1|"] && [result containsString:@"0–16 QN"]
+                    && [result containsString:@"|true|"] && (!pitch || [result containsString:pitch]))
                 {
                     std::printf("Editor snapshot: %s\n", [result componentsSeparatedByString:@"\n"].firstObject.UTF8String);
                     return;
@@ -177,7 +192,22 @@ int main()
         Host a(component), b(component);
         a.render(0, 105);
         b.render(5, 151);
-        @autoreleasepool { a.open(); b.open(); a.expect(105); b.expect(151); a.close(); }
+        @autoreleasepool {
+            a.open();
+            b.open();
+            a.expect(105);
+            b.expect(151);
+            a.tone = 440;
+            b.tone = 110;
+            for (int i = 0; i < 80; ++i)
+            {
+                a.render(1, 106);
+                b.render(5, 151);
+            }
+            a.expect(106, @"|A4 ");
+            b.expect(151, @"|A2 ");
+            a.close();
+        }
         for (int i = 1; i <= 5; ++i)
         {
             @autoreleasepool {

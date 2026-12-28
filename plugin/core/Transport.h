@@ -1,4 +1,5 @@
 #pragma once
+#include "Pitch.h"
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -15,6 +16,7 @@ struct Position
     std::optional<std::array<double, 2>> cycle;
     std::optional<bool> playing, looping;
     float peak = 0;
+    std::optional<Pitch> pitch;
 };
 
 enum class Change { none, play, stop, seek, wrap, unavailable, sync };

@@ -5,7 +5,7 @@ import { connect, nativeHost, PracticeClock, type Frame } from './bridge'
 import { barBeat } from './position'
 import { Notation } from './notation'
 import {
-  at, cycleTicks, fingerLabel, following, hostTick, marker, pitchName, readScore,
+  at, cycleTicks, fingerLabel, following, hostTick, marker, pitchName, pitchReading, readScore,
   selectTrack, ticks, type Cue, type Marker, type Span, type Study
 } from './score'
 
@@ -112,6 +112,7 @@ async function start() {
       el('play-icon').setAttribute('d', playing ? 'M6 5h4v14H6zM14 5h4v14h-4z' : 'M6 4v16l14-8z')
       if (!range) select('loop').value = '0'
     } else {
+      show('heard', pitchReading(frame.frequency))
       const db = frame.peak ? 20 * Math.log10(frame.peak) : -Infinity
       show('level', frame.peak === undefined ? '—' : (db <= -60 ? '−∞' : Math.round(db)) + ' dB')
       meter.forEach((s, i) => { s.className = db > i * 2.5 - 60 ? i > 20 ? 'hot' : 'on' : '' })
@@ -173,7 +174,7 @@ async function start() {
       if (!missing && now() - lastFrame > 500) {
         missing = true
         frame = frame.playing ? { sequence: frame.sequence, dropped: frame.dropped, change: 'unavailable' }
-          : { ...frame, peak: undefined }
+          : { ...frame, peak: undefined, frequency: undefined, confidence: undefined }
         update(true)
       }
     }, 250)
