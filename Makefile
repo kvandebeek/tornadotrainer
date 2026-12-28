@@ -82,3 +82,8 @@ sanitize:
 	mkdir -p "$(BUILD_DIR)"
 	$(CXX) -std=c++20 -O1 -g -pthread -Iplugin/core -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all plugin/tests/Stress.cpp -o "$(BUILD_DIR)/sanitize"
 	"$(BUILD_DIR)/sanitize"
+
+SCORE ?= fixtures/lick.alphatex
+.PHONY: verify-score
+verify-score: ui-build
+	cd ui && TRAINER_SCORE="$(abspath $(SCORE))" node tests/check-score.mjs

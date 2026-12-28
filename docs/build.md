@@ -28,3 +28,9 @@ Comparison uses the first staff of each chosen track and note timings from all i
 - `tools/tab-check path/to/score.gp path/to/stem.wav 0 440 1` compares a local recording to a local score. The last three arguments are the recording time of score tick zero in milliseconds, reference A in Hz and one-based track number. Defaults are 0, 440 and the first suitable guitar track. Check the start, middle and end alignment first. Treat flags as listening prompts. The tool never edits the tab.
 
 Keep private scores, exports and recordings in ignored `content/`. Keep independently labelled dry evaluation takes in ignored `fixtures/takes/`. Only original synthetic fixtures are used by the automated tests.
+
+## Reopen a local score in Chrome
+
+Run `make verify-score SCORE="content/working/example.gp"` with your own path. It reads the first playable guitar track, reports a fingerprint and technique counts, checks ordering and target durations, visits the start of every bar at two zoom levels, then reloads the same revision in an isolated browser. It blocks requests outside the local app and does not request microphone access. Without a path it exercises the bundled study.
+
+Keep original PDFs under ignored `pdf/` or `content/sources/`. Convert them to a supported format locally before opening them in the trainer. Compare two independent readings before adding editorial finger suggestions. The comparison combines adjacent same-bar ties while retaining articulations, distinguishes new picks, and checks vibrato and harmonic type. Review changed passages by ear.

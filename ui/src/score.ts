@@ -175,10 +175,14 @@ export function applyHints(study:Study, revision:string,
     if (hint && Number.isInteger(hint.finger) && hint.finger>=1 && hint.finger<=4
         && (hint.source==='verified' || (!supplied && hint.source==='suggested'))) cue.hint=hint
   }
+  // Carry the current occurrence's override through an entire chain of
+  // ties. A repeat can reuse the same note object with different guidance.
+  const played = new Map<model.Note,Cue>()
   for (const cue of study.cues) {
     const n=cue.beat.notes[0]
-    if (n?.isTieDestination && n.tieOrigin)
-      cue.hint=study.cues.findLast(c=>c.start<cue.start && c.beat.notes[0]===n.tieOrigin)?.hint
+    if (!n) continue
+    if (n.isTieDestination && n.tieOrigin) cue.hint=played.get(n.tieOrigin)?.hint
+    played.set(n,cue)
   }
 }
 
@@ -188,8 +192,15 @@ export function marker(cue?: Cue): Marker | undefined {
   if (!cue || cue.beat.notes.length !== 1) return
   const n = cue.beat.notes[0]
   if (n.isDead || n.string < 1 || n.string > 6 || n.fret < 0 || n.fret > 24) return
-  const finger = cue.hint?.finger ?? (n.isTieDestination && n.leftHandFinger < 1
-    ? n.tieOrigin?.leftHandFinger : n.leftHandFinger)
+  let source = n
+  if (source.isTieDestination && !cue.hint) {
+    const visited = new Set<model.Note>()
+    while (source.leftHandFinger < 1 && source.tieOrigin && !visited.has(source)) {
+      visited.add(source)
+      source = source.tieOrigin
+    }
+  }
+  const finger = cue.hint?.finger ?? source.leftHandFinger
   return [6 - n.string, n.fret, n.fret === 0 ? 0 : finger && finger >= 1 && finger <= 4 ? finger : '?']
 }
 

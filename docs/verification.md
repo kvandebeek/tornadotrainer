@@ -20,3 +20,11 @@ At the start of this pass, three synthetic cases had 24 expected failures. All t
 | 192 kHz | 73,586 | 0.78% | 8,077 | 40 µs | 85 µs | 667 µs |
 
 `make sanitize` repeated the stress run with AddressSanitizer and UndefinedBehaviorSanitizer. Both checks passed. The instrumented run exceeded one callback budget at 192 kHz. Profiling a whole host, sustained live playback, physical latency and accuracy on independent dry guitar takes remain separate checks.
+
+## 29 December 2026 · Private score import
+
+Two locally supplied PDFs were rendered for visual inspection. Both lead parts were converted locally, with fret positions checked against the printed staff geometry, durations reviewed separately and differences indexed in the private review notes. The solo edition was used for the working copy. The tracks have different reference tempos. A finger sequence was added to the practice copy as suggestions. No source material, private note data, MIDI or excerpt screenshots are in the Git commits.
+
+A Guitar Pro export of the working copy matched the compared fields on reimport. The checker found ten missing finger indicators on chains of multiple ties. After correcting propagation, it showed zero unknown positions in that copy. The browser opened both readings, selected every measure forwards and backwards across two zoom levels, then restored the revision after reload. The working Guitar Pro file passed 100 bar selections with a 9 ms p95 including automation in one run. Tests also cover a re-pick versus a tied continuation and a new articulation under a tie.
+
+Full-speed listening, independent video confirmation and an approved reference snapshot remain open. The detailed table of disputed bars stays in the ignored local review notes.

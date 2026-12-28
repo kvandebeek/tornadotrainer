@@ -112,3 +112,8 @@ test('a MusicXML staff with six tuned strings supplies the written fret', () => 
   expect(xmlStudy.tuning).toBe('E standard')
   expect(marker(xmlStudy.cues[0])?.slice(0, 2)).toEqual([0, 3])
 })
+
+test('multi-bar bend holds keep the written finger through every tie', () => {
+  const part=read(':1 7.2{b (0 4) lf 4} | :2 -.2 -.2 | :1 -.2')
+  expect(part.cues.map(marker)).toEqual(Array(4).fill([1,7,3]))
+})

@@ -13,7 +13,8 @@ US-03 and US-04 need you to listen and check fingerings. If material is missing,
 *As a guitarist, I want to know which version I am practising and what evidence supports it.*
 
 **Acceptance**
-- Inventory the supplied Guitar Pro or MusicXML files in `content/sources/`. Aim for three independent transcriptions. Count identical exports once and mark uncertain provenance.
+- Inventory the supplied Guitar Pro, MusicXML or print files in `content/sources/`. Aim for three independent transcriptions. Count identical exports once and mark uncertain provenance.
+- For print editions, preserve the PDF, convert the chosen part locally, and verify bar lengths, string positions, ties, grace notes and technique symbols on reimport. Track any assumptions in the local notes.
 - For each source, record its origin, version, lead track, tuning, capo, solo bar range, meter and tempo changes. Note any missing backing parts.
 - Choose the most complete base and keep a separate working copy. Record why it was chosen and which checks remain possible. A single source is enough to start listening, but leaves the independent comparison open.
 

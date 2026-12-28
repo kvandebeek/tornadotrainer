@@ -10,6 +10,9 @@ const command = fileURLToPath(new URL('./tab-diff', import.meta.url))
 const base = ':4 0.1 2.1 3.1 5.1'
 for (const [label, tex, bars, status, pattern] of [
   ['different offsets', ':1 r | ' + base, '2', 0, /No differences/],
+  ['same note divided by a tie', ':8 0.1 -.1 :4 2.1 3.1 5.1', '1', 0, /No differences/],
+  ['articulation on a continuation', ':8 0.1 -.1{v} :4 2.1 3.1 5.1', '1', 1, /— technique$/],
+  ['re-picked instead of tied', ':8 0.1 0.1 :4 2.1 3.1 5.1', '1', 1, /rhythm, pitch sequence/],
   ['pitch', ':4 0.1 2.1 3.1 6.1', '1', 1, /— pitch$/],
   ['rhythm', ':8 0.1 :4 2.1 3.1 :8 5.1 :4 r', '1', 1, /— rhythm$/],
   ['same pitch on the B string', ':4 5.2 2.1 3.1 5.1', '1', 1, /— fingering$/],

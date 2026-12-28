@@ -19,13 +19,31 @@ function passage(spec) {
     name: basename(file), first: +from,
     bars: staff.bars.slice(+from - 1, +to).map(bar => {
       const b = bar.masterBar
-      const events = bar.voices.flatMap(voice => voice.beats.flatMap(beat =>
-        beat.notes.map(n => ({
-          time: [beat.playbackStart, beat.playbackDuration, n.isTieDestination],
-          pitch: n.isDead ? 'x' : n.realValue,
-          fingering: [n.string, n.fret, n.leftHandFinger],
-          technique: [n.isHammerPullOrigin, n.slideOutType, n.bendPoints?.map(p => [p.offset, p.value])]
-        }))))
+      const events = []
+      const byNote = new Map()
+      for (const voice of bar.voices) for (const beat of voice.beats) for (const n of beat.notes) {
+        const previous = n.isTieDestination && byNote.get(n.tieOrigin)
+        // Different engravings split the same sustained note differently.
+        // Keep a continuation from an earlier bar as a continuation, and
+        // preserve any pitch movement or new articulation along the tie.
+        const effect = [n.isHammerPullOrigin, n.slideInType, n.slideOutType, n.harmonicType,
+          n.vibrato, n.bendPoints?.map(p => [p.offset, p.value])]
+        const technique = effect.some(Boolean) ? [[beat.playbackStart, ...effect]] : []
+        if (previous && previous.time[0] + previous.time[1] === beat.playbackStart) {
+          previous.time[1] += beat.playbackDuration
+          previous.technique.push(...technique)
+          byNote.set(n, previous)
+        } else {
+          const event = {
+            time: [beat.playbackStart, beat.playbackDuration, n.isTieDestination],
+            pitch: n.isDead ? 'x' : n.realValue,
+            fingering: [n.string, n.fret, n.leftHandFinger],
+            technique
+          }
+          events.push(event)
+          byNote.set(n, event)
+        }
+      }
       const sorted = fn => events.map(e => key(fn(e))).sort()
       return {
         structure: key([b.timeSignatureNumerator, b.timeSignatureDenominator, b.calculateDuration(),
