@@ -70,6 +70,7 @@ ui/public/detector.wasm: plugin/DetectorApi.cpp plugin/core/Notes.h plugin/core/
 
 .PHONY: verify-browser
 verify-browser: wasm ui-build native-test
+	cd ui && node tests/monitor.mjs
 	cd ui && TRAINER_FIXTURES="$(abspath $(BUILD_DIR))" node tests/browser.mjs
 
 .PHONY: stress sanitize
@@ -87,3 +88,9 @@ SCORE ?= fixtures/lick.alphatex
 .PHONY: verify-score
 verify-score: ui-build
 	cd ui && TRAINER_SCORE="$(abspath $(SCORE))" node tests/check-score.mjs
+
+.PHONY: devices
+devices:
+	mkdir -p "$(BUILD_DIR)"
+	xcrun clang++ -std=c++20 -framework CoreAudio -framework CoreFoundation tools/audio-devices.cpp -o "$(BUILD_DIR)/devices"
+	"$(BUILD_DIR)/devices"

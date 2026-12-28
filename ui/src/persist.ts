@@ -44,8 +44,16 @@ export function appendLocal(entry: Entry) {
   return data.entries
 }
 
-export async function savedTab(value?: StoredTab | null) {
-  return new Promise<StoredTab|undefined>((resolve,reject)=>{
+export function savedTab(value?: StoredTab | null) {
+  return storeLocal('tab',value)
+}
+
+export function cabinetFile(slot:number, value?:File|null) {
+  return storeLocal('cabinet-'+slot,value)
+}
+
+function storeLocal<T>(key:string, value?: T | null) {
+  return new Promise<T|undefined>((resolve,reject)=>{
     const request = indexedDB.open('TornadoTrainer',1)
     request.onupgradeneeded = () => request.result.createObjectStore('practice')
     request.onerror = () => reject(request.error)
@@ -53,7 +61,7 @@ export async function savedTab(value?: StoredTab | null) {
       const db = request.result
       const tx = db.transaction('practice',value===undefined?'readonly':'readwrite')
       const store = tx.objectStore('practice')
-      const result = value===undefined ? store.get('tab') : value===null ? store.delete('tab') : store.put(value,'tab')
+      const result = value===undefined ? store.get(key) : value===null ? store.delete(key) : store.put(value,key)
       tx.oncomplete = () => { db.close(); resolve(value===undefined ? result.result : undefined) }
       tx.onabort = () => { db.close(); reject(tx.error) }
     }

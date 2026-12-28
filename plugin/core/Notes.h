@@ -139,13 +139,18 @@ private:
         const auto mid = history[1];
         const auto prev = history.back();
         const bool settled = hz && std::abs(note - prev.note) < .13;
-        const bool step = start && std::abs(start - mid.note) < .15
-            && std::abs(note - start) > .70;
+        // A decaying bend can also change the level between plateaux.
+        // Require a concentrated step or break in periodicity in between.
+        const double distance = std::abs(note - start);
+        const bool step = start && std::abs(start - mid.note) < .15 && distance > .70
+            && std::adjacent_find(history.begin(), history.end(), [&](const Frame& a, const Frame& b) {
+                return !a.note || !b.note || std::abs(a.note - b.note) >= distance * .25;
+            }) != history.end();
         const float initial = std::max(history.front().peak, mid.peak);
         const float final = std::max(peak, prev.peak);
         const bool changed = final < initial * .96f || final > initial * 1.04f;
         const bool jump = prev.note && prior && std::abs(prev.note - prior) >= .72;
-        if (settled && total >= onset + 10 * hop && (jump || (step && (changed || std::abs(note - start) > 3.5))))
+        if (settled && total >= onset + 10 * hop && (jump || (step && (changed || distance > 3.5))))
         {
             const auto t = total - (jump ? 4 : 6) * hop;
             end(t);

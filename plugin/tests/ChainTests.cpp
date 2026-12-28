@@ -84,3 +84,26 @@ TEST_CASE("Render fresh dry attack events at practice and full speed for the sha
         render("stress-"+std::to_string(speed),audio);
     }
 }
+
+TEST_CASE("A decaying bend and release stays one note at every sample offset in a hop")
+{
+    for (int offset=0; offset<rate/200; ++offset)
+    {
+        CAPTURE(offset);
+        std::vector<float> audio(offset);
+        pluck(audio,9000,69,71,true);
+        tornado::Notes detector;
+        detector.prepare(rate);
+        unsigned on=0, off=0;
+        bool top=false, home=false;
+        detector.push(audio,[&](auto e) {
+            if (e.kind==tornado::Kind::on) ++on;
+            else if (e.kind==tornado::Kind::off) ++off;
+            else if (std::abs(e.hz-493.88)<2) top=true;
+            else if (top && std::abs(e.hz-440)<2) home=true;
+        });
+        CHECK(on==1);
+        CHECK(off==1);
+        CHECK(home);
+    }
+}

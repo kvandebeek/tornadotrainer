@@ -16,13 +16,19 @@ Select **Start input** when ready. Chrome asks for permission. Pick the audio in
 
 The page shows the audio context sample rate and the browser's output delay estimate when available. The context requests interactive latency. Chrome chooses the buffer. Configure the interface in its own app if necessary. Check the [timing procedure](practice.md) after changing the setup. The eight-click test measures combined delay including the player's timing. Do not add the displayed output estimate to that correction.
 
+### Scarlett input and Mac headphone output
+
+In macOS select the Scarlett as input and the connected headphones as output. They can be different devices. `make devices` prints the current Core Audio routes, sample rates, buffer sizes and reported hardware offsets without starting a stream. The setup check on 29 December found a Scarlett 4i4 USB with six inputs and the Mac mini speakers as output. Both reported 48 kHz and 512 frames. The headphone route was not connected during that check. Verify the output before enabling Monitor.
+
+Chrome can expose fewer channels than Core Audio. For the first pair choose **1 · Left / mono** or **2 · Right**. The status shows the input channel, default output label where available, context rate and estimated output latency. The page follows the system output and stops input on a reported device change. Reconnect with **Start input** and check timing again. Use the eight-click exercise to estimate combined timing. A physical loopback or independent recording is needed to isolate round-trip delay from player timing.
+
 ## Amp and cabinet
 
 The monitor path includes input gain, a 70 Hz high-pass filter, a four-times oversampled drive stage, bass, mid and treble filters, a cabinet and master level. The monitor starts muted on every connection. Amp bypass preserves the cabinet selection and master level.
 
 Supply your own impulse responses. Keep them under ignored `content/ir/` with a local note of the cabinet, microphone, position, source and usage rights. Use one cabinet with matching capture levels and leading delays. Suggested positions are dynamic on axis, dynamic off axis and ribbon. Under **Load capture for**, select a position and use **Open IR** to load its capture. Repeat for the other positions, then choose Mic A and Mic B, switch on the cabinet and vary **Blend**. Zero selects A alone and 100 selects B alone.
 
-Use decodable mono or stereo impulse files up to two seconds and 8 MB each. Silence or a failed decode leaves the previous response active. The cabinet stays bypassed until every position used in the mix has a capture. The selectors and controls are remembered. Reopen the impulse files after starting a new input session. The monitor applies short gain ramps during changes. Listening checks against the real cabinet captures are pending.
+Use decodable mono or stereo impulse files up to two seconds and 8 MB each. Silence or a failed decode leaves the previous response active. The cabinet stays bypassed until every position used in the mix has a capture. The selectors and controls are remembered. Each successfully loaded IR is stored in this browser on this device. It is restored when you start input. Choose its slot under **Load capture for** and select **Forget IR** to remove it. Site data also contains the saved tab and practice summaries, so use this per-slot control to keep those intact. The monitor applies short gain ramps during changes. Listening checks against the real cabinet captures are pending.
 
 ## Local data and checks
 

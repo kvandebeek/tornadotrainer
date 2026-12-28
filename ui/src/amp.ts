@@ -28,7 +28,7 @@ export function validImpulse(buffer:Pick<AudioBuffer,"duration"|"numberOfChannel
 }
 
 export class Amp {
-  private ctx: AudioContext
+  private ctx: BaseAudioContext
   private gain: GainNode
   private dry: GainNode
   private wet: GainNode
@@ -41,7 +41,7 @@ export class Amp {
   private settings = defaults
   private enabled = false
 
-  constructor(ctx: AudioContext, input: AudioNode) {
+  constructor(ctx: BaseAudioContext, input: AudioNode) {
     this.ctx=ctx
     const filter = (type:BiquadFilterType,frequency:number) => new BiquadFilterNode(ctx,{type,frequency,Q:.72})
     this.gain = ctx.createGain()
@@ -77,22 +77,56 @@ export class Amp {
     return active
   }
 
-  async load(index:number, data:ArrayBuffer) {
+  private retire(slot:{node:ConvolverNode,gain:GainNode}) {
+    slot.gain.gain.setTargetAtTime(0,this.ctx.currentTime,.009)
+    // The audio clock pauses with a suspended context. Keep the retiring
+    // convolver connected until the ramp has run on that clock.
+    const end=this.ctx.currentTime+.09
+    const disconnect=()=>{
+      if(this.ctx.state!=='closed' && this.ctx.currentTime<end) {
+        setTimeout(disconnect,100)
+        return
+      }
+      this.cabinetIn.disconnect(slot.node)
+      slot.node.disconnect()
+      slot.gain.disconnect()
+    }
+    setTimeout(disconnect,100)
+  }
+
+  forget(index:number) {
+    this.versions.set(index,(this.versions.get(index)??0)+1)
+    const old=this.slots.get(index)
+    this.slots.delete(index)
+    if(old) this.retire(old)
+    this.update(this.settings)
+  }
+
+  async load(index:number, data:ArrayBuffer|File) {
+    // Reserve before reading bytes. A slower File.arrayBuffer can otherwise
+    // take over a slot from a more recent selection.
     const version=(this.versions.get(index)??0)+1
     this.versions.set(index,version)
-    const buffer=await this.ctx.decodeAudioData(data)
-    if (!validImpulse(buffer)) throw Error('Use an audible mono or stereo cabinet impulse up to two seconds.')
-    if (version!==this.versions.get(index) || this.ctx.state==='closed') return false
+    const stale=()=>version!==this.versions.get(index) || this.ctx.state==='closed'
+    let buffer:AudioBuffer
+    try {
+      if(data instanceof File && data.size>8*1024*1024) throw Error('Capture exceeds 8 MB.')
+      const bytes=data instanceof File ? await data.arrayBuffer() : data
+      if(stale()) return false
+      buffer=await this.ctx.decodeAudioData(bytes)
+      if(!validImpulse(buffer)) throw Error('Use an audible mono or stereo cabinet impulse up to two seconds.')
+    } catch (error) {
+      if(stale()) return false
+      throw error
+    }
+    if(stale()) return false
     const prior=this.slots.get(index)
     const node=new ConvolverNode(this.ctx,{disableNormalization:true,buffer})
     const gain=new GainNode(this.ctx,{gain:0})
     this.cabinetIn.connect(node).connect(gain).connect(this.monitor)
     this.slots.set(index,{node,gain})
     this.update(this.settings)
-    if (prior) {
-      prior.gain.gain.setTargetAtTime(0,this.ctx.currentTime,.009)
-      setTimeout(()=>{this.cabinetIn.disconnect(prior.node); prior.node.disconnect(); prior.gain.disconnect()},100)
-    }
+    if (prior) this.retire(prior)
     return true
   }
 }

@@ -66,3 +66,11 @@ test('browser applies speed to each reference segment, counts in and emits an ex
   expect(frames.at(-1)).toMatchObject({change:'wrap',bpm:70})
   expect(frames.at(-1)?.ppq).toBeCloseTo(70/600)
 })
+
+test('percentage preset stays exact at tempos requiring fractional BPM',()=>{
+  const text=exercise.replace('tempo 160','tempo 190')
+  const s=readScore(new TextEncoder().encode(text),'fractional.alphatex')
+  const clock=new PracticeClock(s,()=>{})
+  expect(clock.bpm).toBe(142.5)
+  expect(clock.ratio).toBe(.75)
+})

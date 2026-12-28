@@ -62,7 +62,7 @@
       <summary>Guitar &amp; sound <span id="audio-state">Input off · monitor muted</span></summary>
       <div class="options">
         <label>Device<select id="device"><option value="">Default input</option></select></label>
-        <label>Channel<select id="channel"><option value="0">Left / mono</option><option value="1">Right</option></select></label>
+        <label>Channel<select id="channel"><option value="0">1 · Left / mono</option><option value="1">2 · Right</option></select></label>
         <button id="listen">Start input</button>
         <label class="check"><input type="checkbox" id="monitor" disabled>Monitor</label>
         <label class="check"><input type="checkbox" id="click">Click</label>
@@ -84,6 +84,7 @@
           <label>Blend A → B<input id="blend" type="range" min="0" max="100" value="0"></label>
           <label>Load capture for<select id="capture"></select></label>
           <button id="ir-open">Open IR</button>
+          <button id="ir-forget" disabled>Forget IR</button>
           <input type="file" id="ir-file" hidden accept=".wav,.aif,.aiff">
         </div>
         <p id="cab-state" class="sub">Cabinet bypassed. Load a local impulse response for each microphone in the mix.</p>

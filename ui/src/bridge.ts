@@ -51,7 +51,7 @@ export class PracticeClock {
   bpm: number
 
   constructor(private study: Study, private receive: Receiver) {
-    this.bpm = Math.max(30, Math.min(300, Math.round((study.score.tempo || 120) * 0.75)))
+    this.bpm = Math.max(30, Math.min(300, (study.score.tempo || 120) * 0.75))
     this.ratio = this.bpm/(study.score.tempo || 120)
     this.cycle = [0, study.end]
   }

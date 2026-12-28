@@ -2,7 +2,7 @@ import { Backing } from './backing'
 import { defaults, type Tone } from './amp'
 import { click, Guitar, type Pulse } from './input'
 import { el, show } from './panel'
-import { numberIn } from './persist'
+import { cabinetFile, numberIn } from './persist'
 import type { Frame } from './bridge'
 
 const input = (id:string)=>el(id) as HTMLInputElement
@@ -21,6 +21,7 @@ export class BrowserAudio {
   private previous = 0
   private lastBpm = 0
   private captures = new Map<number,string>()
+  private chosen = new Set<number>()
   private loading = false
   get active() { return this.guitar.active }
   get time() {
@@ -80,6 +81,8 @@ export class BrowserAudio {
       show('audio-state',why)
       show('web-reading','')
       this.captures.clear()
+      this.chosen.clear()
+      show('audio-note','Use headphones. Start with monitoring off and the interface level low.')
       reset('Browser')
     }
     const start = async ()=>{
@@ -97,23 +100,37 @@ export class BrowserAudio {
         },stop)
         if(!ready) return
         this.loading=false
-        const {ctx,settings:s,devices}=ready
+        const {ctx,settings:s,devices,output}=ready
         const name = devices.find(d=>d.deviceId===s.deviceId)?.label ?? 'Guitar'
         select('device').replaceChildren(...devices.map((d,i)=>new Option(d.label||'Input '+(i+1),d.deviceId)))
         select('device').value=s.deviceId??''
+        const channels=select('channel')
+        // Some interfaces expose more inputs. Only offer channels that
+        // Chrome actually delivered, plus the first pair for switching.
+        while(channels.length>2) channels.remove(2)
+        for(let i=2;i<(s.channelCount??1);i++) channels.add(new Option('Input '+(i+1),String(i)))
+        channels.value=String(channel)
         const processed=s.noiseSuppression||s.echoCancellation||s.autoGainControl
-        show('audio-note',name+' · '+ctx.sampleRate+' Hz  ·  Output estimate '+
+        const destination=output?.label||'System default'
+        show('audio-note','Input '+(channel+1)+' · '+name+' → '+destination+' · '+ctx.sampleRate+' Hz · Output estimate '+
           (Number.isFinite(ctx.outputLatency)?Math.round(ctx.outputLatency*1000)+' ms':'unavailable')+
           (processed?' · Warning, input processing remains enabled.':' · Use headphones before monitoring.'))
         input('monitor').disabled=false
         show('listen','Stop input')
         el('effects').hidden=false
         this.updateAmp()
-        reset('Browser '+(s.deviceId||'default')+' / '+ctx.sampleRate+' / '+channel)
+        reset('Browser '+(s.deviceId||'default')+' / '+ctx.sampleRate+' / '+channel+
+          (output?.groupId?' / output '+output.groupId:''))
+        this.restoreCaptures()
       } catch (e) { stop(e instanceof Error ? e.message+' · Retry with Start input' : 'Input failed · Retry') }
     }
     el('listen').onclick=()=>this.active || this.loading ? stop() : void start()
     for(const key of ['device','channel']) select(key).onchange=()=>{ if(this.active||this.loading) void start() }
+    // Never let an unexpected headphone unplug silently switch a live
+    // monitoring path to the Mac speakers.
+    navigator.mediaDevices?.addEventListener('devicechange',()=>{
+      if(this.active) stop('Audio route changed. Check headphones and restart input.')
+    })
     input('monitor').onchange=()=>this.updateAmp()
     for(const key of ['click','count-in']) input(key).onchange=()=>{
       if(input(key).checked) this.enableClicks()
@@ -127,23 +144,59 @@ export class BrowserAudio {
       const index=+select('capture').value
       const amp=this.guitar.amp
       if(!file || !amp) return
+      this.chosen.add(index)
       try {
-        if(file.size>8*1024*1024) throw Error()
-        if(await amp.load(index,await file.arrayBuffer()) && amp===this.guitar.amp) {
+        if (await amp.load(index,file) && amp===this.guitar.amp) {
+          this.captures.set(index,file.name)
+          this.updateAmp()
+          try { await cabinetFile(index,file) }
+          catch { if(amp===this.guitar.amp) show('cab-state','Capture active for this session only. Local save failed.') }
+        }
+      } catch {
+        if(amp===this.guitar.amp) show('cab-state','Cannot load this impulse. Choose an audible mono or stereo file up to 2 s and 8 MB. Previous sound retained.')
+      }
+    }
+    select('capture').onchange=()=>this.updateAmp()
+    el('ir-forget').onclick=async()=>{
+      const index=+select('capture').value
+      this.chosen.add(index)
+      this.guitar.amp?.forget(index)
+      this.captures.delete(index)
+      this.updateAmp()
+      show('cab-state','Removing stored capture…')
+      try {
+        await cabinetFile(index,null)
+        this.updateAmp()
+      } catch { show('cab-state','Removed from this session. Could not clear local storage.') }
+    }
+  }
+
+  private restoreCaptures() {
+    const amp=this.guitar.amp
+    if(!amp) return
+    mics.forEach(async (_,index)=>{
+      try {
+        const file=await cabinetFile(index)
+        if (!file || this.chosen.has(index) || amp!==this.guitar.amp) return
+        if(await amp.load(index,file) && amp===this.guitar.amp) {
           this.captures.set(index,file.name)
           this.updateAmp()
         }
-      } catch {show('cab-state','Cannot load this impulse. Choose an audible mono or stereo file up to 2 s. Previous sound retained.')}
-    }
+      } catch {
+        if(amp===this.guitar.amp && !this.chosen.has(index))
+          show('cab-state','Could not restore a saved cabinet capture. Open it again.')
+      }
+    })
   }
 
   private updateAmp() {
     const active=this.guitar.amp?.update(this.settings,input('monitor').checked)
     if (!this.active) return
     show('audio-state','Dry input on  ·  '+(input('monitor').checked?'Monitoring':'Monitor muted'))
+    input('ir-forget').disabled=!this.captures.has(+select('capture').value)
     const names=Array.from(this.captures,([i,file])=>mics[i]+' — '+file)
     show('cab-state',(active?'Cabinet active':this.settings.cabinet?'Bypassed · missing selected capture':'Cabinet bypassed')+
-      (names.length?' · '+names.join(' · '):' · Load your own microphone captures.'))
+      (names.length?' · '+names.join(' · '):' · Selected IR files are kept in this browser.'))
   }
 
   private enableClicks() {

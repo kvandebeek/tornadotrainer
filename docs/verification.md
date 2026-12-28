@@ -28,3 +28,11 @@ Two locally supplied PDFs were rendered for visual inspection. Both lead parts w
 A Guitar Pro export of the working copy matched the compared fields on reimport. The checker found ten missing finger indicators on chains of multiple ties. After correcting propagation, it showed zero unknown positions in that copy. The browser opened both readings, selected every measure forwards and backwards across two zoom levels, then restored the revision after reload. The working Guitar Pro file passed 100 bar selections with a 9 ms p95 including automation in one run. Tests also cover a re-pick versus a tied continuation and a new articulation under a tie.
 
 Full-speed listening, independent video confirmation and an approved reference snapshot remain open. The detailed table of disputed bars stays in the ignored local review notes.
+
+### Additional regression and routing checks
+
+A later Chrome run found a decaying bend that split into two attacks on 56 of the 240 possible hop offsets. The core now checks whether a pitch change is concentrated within the transition. A regression test runs the complete bend and release at every offset. All 240 passed and both Chrome speeds returned to 30/30. The final stress and sanitizer runs passed again. At 48 kHz the second release run measured 0.83% elapsed/audio, 87 µs p99 and 406 µs maximum for 128-frame callbacks.
+
+The Chrome tests put different tones on two synthetic channels, check the selected channel at the detector, simulate a route change, verify muted reconnection, and reload or forget local captures. An offline Chrome audio context checks the actual monitor graph. The A, B and midpoint impulse outputs matched the decoded samples with zero measured error. During 150 changes one render quantum apart, including ten replacements, the maximum adjacent change on the constant test input was 0.000571 and the peak was 0.1251 or less. Slow reads, failed replacements, mute, low gain and high gain are covered. These measurements do not establish the subjective quality of a cabinet or headphones.
+
+`make devices` confirmed separate Core Audio input and output routes. Live monitoring was left off. See the [browser setup](browser-setup.md) for the observed configuration and [local validation procedure](logic-setup.md) for the missing recordings.

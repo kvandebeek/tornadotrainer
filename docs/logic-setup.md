@@ -50,3 +50,31 @@ Further synthetic tests cover pitches between the semitones at 44.1 to 192 kHz, 
 Attack detection uses a peak gate of 0.00055 and rejects an isolated sound ending before two 5 ms hops. Two quiet hops end the event. The detector waits 30–45 ms for a pitched attack with at least 90% confidence, then reports an unpitched attack if the signal persists without a reliable period. A repeated pick can also be identified by a short high-frequency burst. A discrete change between settled pitches can start a legato event. Updates wait four additional hops so the previous note ends before the new one begins.
 
 The [regression and performance checks](verification.md) include hammer-ons, pull-offs and taps, short-stop tremolo and low fifths. These are synthetic inputs. Real guitar validation remains open.
+
+## Evaluate labelled recordings locally
+
+Record the **dry** mono input at slow, medium and full speed. At each speed set aside an independently played repetition before adjusting the detector. Leave enough silence for the last release. Export unprocessed WAV files under ignored `fixtures/takes/`. A stereo file uses its left channel. Keep the validation recordings separate from the repetitions used for tuning.
+
+Before running the detector, listen to each recording and mark the actual attacks, including any playing errors, relative to the beginning of that WAV. Keep `labels.json` in the same folder. It holds an array with one object per recording. This example shows the format of one entry.
+
+```json
+[
+  {
+    "file": "slow-01.wav",
+    "role": "tune",
+    "speed": "slow",
+    "concert": 440,
+    "attacks": [{"ms": 620, "midi": 57}, {"ms": 955, "midi": null}]
+  }
+]
+```
+
+Speeds are `slow`, `medium` and `full`. Roles are `tune` and `validation`. Fractional MIDI pitches are allowed. Use `null` for timing-only attacks. Times must increase. Concert A defaults to 440 Hz.
+
+1. `tools/evaluate-takes tune` runs only the tuning repetitions. It flags missing groups and duplicate WAV bytes.
+2. After tuning, `tools/evaluate-takes freeze` fingerprints the source, scoring rules, labels and recordings in `frozen.json`. All six groups must be present.
+3. `tools/evaluate-takes validate` checks the frozen inputs and evaluates the reserved recordings. It saves `validation.json` and refuses to replace an existing report. Use a fresh folder and new independent repetitions for a further evaluation. Pass the folder as the second argument to each command.
+
+The closest onset within ±20 ms of each label wins, with shared boundaries assigned to the later label. A wrong pitch beyond half a semitone is counted separately from a missing onset. Precision is correct matches divided by detections. Recall is correct matches divided by labels. Median absolute timing error includes wrong-pitch matches. A missing denominator gives no estimate. These diagnostics are separate from practice history.
+
+On 29 December the six real-take groups were skipped because no labelled guitar recordings were available. The command was tested using temporary single-tone WAV files.

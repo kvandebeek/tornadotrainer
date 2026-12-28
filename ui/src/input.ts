@@ -36,15 +36,18 @@ export class Guitar {
       const ctx = this.context = new AudioContext({latencyHint:'interactive'})
       await ctx.resume()
       if (token!==this.serial) return
-      const stream = await navigator.mediaDevices.getUserMedia({video:false,audio:{
-        deviceId:id ? {exact:id} : undefined,channelCount:{ideal:2},echoCancellation:false,
-        noiseSuppression:false,autoGainControl:false
-      }})
+      const audio={
+        deviceId:id ? {exact:id} : undefined,channelCount:{ideal:Math.max(2,channel+1)},
+        latency:{ideal:0},echoCancellation:false,noiseSuppression:false,autoGainControl:false
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({video:false,audio})
       if(token!==this.serial) {stream.getTracks().forEach(t=>t.stop());return}
       this.stream=stream
       const track=stream.getAudioTracks()[0]
       const settings=track.getSettings()
-      if (channel >= (settings.channelCount??1)) throw Error('This input has no right channel. Select left.')
+      const width=settings.channelCount??1
+      if (!Number.isInteger(channel) || channel<0 || channel>=width)
+        throw Error('Chrome provides '+width+' channel(s) here. Select input 1 or another available channel.')
       const stop = (why:string)=>{if(token===this.serial){this.close();lost(why)}}
       track.onended = ()=>stop('Input disconnected. Reconnect and start input again.')
       ctx.onstatechange=()=>{if(ctx.state!=='running') stop('Audio suspended. Start input again.')}
@@ -56,14 +59,15 @@ export class Guitar {
       ])
       if (token!==this.serial) return
       const node = new AudioWorkletNode(ctx,'guitar-input',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1]})
-      const splitter = ctx.createChannelSplitter(2)
+      const splitter = ctx.createChannelSplitter(width)
       ctx.createMediaStreamSource(stream).connect(splitter)
       splitter.connect(node,channel)
       this.amp = new Amp(ctx,node)
       node.onprocessorerror=()=>stop('Input analysis stopped. Restart input to retry.')
       node.port.onmessage=({data})=>{ if(token===this.serial && !data.ready) pulse(data) }
       node.port.postMessage(module)
-      return {devices:devices.filter(d=>d.kind==='audioinput'),settings,ctx}
+      return {devices:devices.filter(d=>d.kind==='audioinput'),settings,ctx,
+        output:devices.find(d=>d.kind==='audiooutput' && d.deviceId==='default')}
     } catch (e) {
       if(token!==this.serial) return
       this.close()

@@ -47,7 +47,9 @@ async function open() {
       streams.push(destination.stream)
       return destination.stream
     }
-    navigator.mediaDevices.enumerateDevices=async()=>[{deviceId:'mock',kind:'audioinput',label:'Synthetic'}]
+    navigator.mediaDevices.enumerateDevices=async()=>[
+      {deviceId:'mock',kind:'audioinput',label:'Synthetic'},
+      {deviceId:'default',kind:'audiooutput',label:'Mac headphones',groupId:'jack'}]
   })
   await page.goto(url)
   await page.waitForSelector('#focus-note:visible')
@@ -114,6 +116,7 @@ async function input() {
   await p.waitForFunction(()=>document.getElementById('audio-state').textContent.includes('Retry'))
   await p.evaluate(()=>window.deny=false)
   await start(p)
+  assert.match(await p.innerText('#audio-note'),/Input 1.*Mac headphones.*Hz.*estimate/)
   await p.click('#monitor')
   await p.click('#bypass')
   await p.locator('#gain').fill('64')
@@ -121,6 +124,23 @@ async function input() {
   await cabinets(p)
   await p.selectOption('#channel','1')
   await p.waitForFunction(()=>streams.length===2 && !document.getElementById('monitor').disabled)
+  await p.waitForFunction(()=>['a.wav','b.wav'].every(f=>document.getElementById('cab-state').textContent.includes(f)))
+  assert.match(await p.innerText('#audio-note'),/Input 2/)
+  // Distinct simultaneous inputs prove which channel reaches the detector.
+  await p.evaluate(()=>{
+    const pair=ctx.createChannelMerger(2)
+    for (const [i,hz] of [220,440].entries()) {
+      const o=new OscillatorNode(ctx,{frequency:hz})
+      o.connect(pair,0,i)
+      o.start()
+    }
+    pair.connect(destination)
+  })
+  await p.waitForFunction(()=>document.getElementById('web-reading').textContent.startsWith('A4'))
+  await p.selectOption('#capture','1')
+  await p.click('#ir-forget')
+  await p.waitForFunction(()=>document.getElementById('cab-state').textContent.includes('a.wav'))
+  assert.doesNotMatch(await p.innerText('#cab-state'),/b.wav/)
   const live=()=>p.evaluate(()=>streams.flatMap(s=>s.getTracks()).filter(t=>t.readyState==='live').length)
   assert.equal(await live(),1)
   await p.evaluate(()=>streams.at(-1).getTracks()[0].dispatchEvent(new Event('ended')))
@@ -130,6 +150,15 @@ async function input() {
   await p.waitForSelector('#focus-note:visible')
   assert.equal(await p.inputValue('#gain'),'64')
   assert.equal(await p.evaluate(()=>calls),0)
+  await p.click('#audio summary')
+  await start(p)
+  await p.waitForFunction(()=>document.getElementById('cab-state').textContent.includes('a.wav'))
+  assert.doesNotMatch(await p.innerText('#cab-state'),/b.wav/)
+  await p.click('#monitor')
+  await p.evaluate(()=>navigator.mediaDevices.dispatchEvent(new Event('devicechange')))
+  await p.waitForFunction(()=>document.getElementById('audio-state').textContent.includes('route changed'))
+  assert.equal(await live(),0)
+  assert(!await p.isChecked('#monitor'))
   await p.close()
   console.log('Input permission, retry, channel change, muted monitoring, disconnect and amp restore passed')
 }
