@@ -62,10 +62,11 @@ US-03 and US-04 need you to listen and check fingerings. If material is missing,
 
 **Acceptance**
 - Compare string, fret, bends including pre-bends and releases, slides, vibrato and articulation with the supplied video where visible. Record any differences between the performance and the audio reference.
+- Record a recommended fretting finger per note where known. Prefer a verified choice, then a supplied fingering, then a manually reviewed suggestion for the phrase. Label the source and uncertainty separately. Use 1 for index, 2 for middle, 3 for ring and 4 for little. Keep open strings and unknown choices distinct.
 - Mark obscured passages and choices inferred from pitch alone as uncertain. Keep a reason for every unresolved bar.
 - Check the complete range at full speed. Save the working file and notes together under `content/versions/tab-v1/`. Record a file fingerprint, track and range so US-28 can reproduce the review and US-30 can separate practice histories.
 
 | ID | Work packet | Pts |
 |---|---|---|
-| US-04.1 | Check positions and technique phrase by phrase and record the evidence for changes. | 2 |
+| US-04.1 | Check positions and technique phrase by phrase. Record the suggested fingers and their evidence in the local reference, tied to the revision, track and note. | 2 |
 | US-04.2 | Review the range at full speed, list open questions and reopen the saved local `tab-v1` snapshot. | 1 |

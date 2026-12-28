@@ -14,6 +14,7 @@ Track packet status in [work-progress.html](../work-progress.html). The [GitHub 
 |---|---|
 | Check a supplied reference tab before relying on its scores | US-01 – US-04, re-checked in US-28 |
 | See the solo as guitar tablature | US-09 – US-12 |
+| See where to put the current and next fretting finger | US-04, US-22, US-33 |
 | Play at a chosen tempo, slow first, faster when you want | US-13 – US-15 |
 | See what you play versus what the tab says | US-16 – US-27 |
 | Play the solo at full speed without mistakes (the goal) | US-29 – US-32 |
@@ -115,9 +116,9 @@ One scale for stories and work packets.
 | 4 | Logic session: play along at any tempo | US-13 – US-15 | 7 | [04-logic-session.md](04-logic-session.md) |
 | 5 | Hearing what you play | US-16 – US-21 | 14 | [05-detection.md](05-detection.md) |
 | 6 | Played versus tab | US-22 – US-28 | 17 | [06-comparison.md](06-comparison.md) |
-| 7 | Practising up to full speed | US-29 – US-33 | 8 | [07-practice.md](07-practice.md) |
+| 7 | Practising up to full speed | US-29 – US-33 | 10 | [07-practice.md](07-practice.md) |
 | 8 | Standalone in the browser, with amp, cabinet and microphones | US-34 – US-41 | 20 | [08-browser-standalone.md](08-browser-standalone.md) |
-| | **Total** | **41 stories, 82 packets** | **96** | |
+| | **Total** | **41 stories, 83 packets** | **98** | |
 
 Stories are numbered in build order. Each epic leaves something you can use or see:
 
@@ -127,7 +128,7 @@ Stories are numbered in build order. Each epic leaves something you can use or s
 - After epic 4: you can play along at any tempo, with a backing track. The tool is already useful for practice here.
 - After epic 5: the plugin shows the notes it hears.
 - After epic 6: right and wrong notes light up on the tab, and the tab has had its detector check.
-- After epic 7: passes are scored and logged, and the tool tells you when the goal is reached.
+- Epic 7 adds the practice log, tempo ladder and a [visual guide to fretting](../design/README.md).
 - Epic 8 adds standalone practice with synthesised backing and a built-in guitar tone.
 
 Two things can move:

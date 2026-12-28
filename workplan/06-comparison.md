@@ -14,13 +14,14 @@ Builds on the note extraction written for `tools/tab-diff` (US-02).
 
 **Acceptance**
 - Emit one target per expected attack on the chosen track, in US-11 playback order. Store occurrence, start tick, duration, allowed pitches, string, fret and written bar. A repeat creates fresh targets.
+- Carry the recommended finger from US-04 as display metadata for each position. The detector cannot identify which finger was used. A change to this recommendation must leave the match and score unchanged.
 - Merge ties and unpicked slide destinations into their originating gesture. Rests and ties carried into the range create no new attack. A new pick or distinct legato note creates a target.
 - Preserve the ordered pitch points of bends, pre-bends, releases and slides. Dead notes and harmonics are timing-only targets.
 - Simultaneous pitches form one target. Accept either pitch of a double stop and count the group once in the denominator.
 
 | ID | Work packet | Pts |
 |---|---|---|
-| US-22.1 | Extract the expected-note list from alphaTab's score model. | 1 |
+| US-22.1 | Extract targets from alphaTab and associate the local fingering guidance, checking the reference revision before applying it. | 1 |
 | US-22.2 | Exercise original fixtures for ties across a boundary, repeats, rests, timing-only attacks, slide destinations, release points and grouped double stops. Assert exact counts and ticks. | 1 |
 
 ---

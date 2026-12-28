@@ -1,6 +1,6 @@
 # Epic 7 — Practising up to full speed
 
-8 points. Ends with scored passes, a practice log, a tempo ladder that tells you when to speed up, and a clear signal that the goal is reached: the whole solo, at full tempo, clean.
+10 points. Ends with scored passes, a practice log, a tempo ladder that tells you when to speed up, and a clear signal that the goal is reached: the whole solo, at full tempo, clean.
 
 You set tempo and loop in Logic. The plugin measures, remembers and recommends.
 
@@ -69,14 +69,17 @@ You set tempo and loop in Logic. The plugin measures, remembers and recommends.
 
 ---
 
-## US-33 — The tab is comfortable to read from playing distance · 1 pt
+## US-33 — I can read the tab and see which finger to use · 3 pts
 
-*As a guitarist, I want a large, resizable tab, so that I can read it with a guitar in my hands.*
+*As a guitarist, I want to see the current position and the next finger at playing distance, so I can prepare a shift without stopping.*
 
 **Acceptance**
 - The plugin window is resizable and remembers its size.
 - Remember zoom. Check at playing distance that cursor, timing marks, loop shading and error marks remain aligned after resizing and zooming in Logic and the mock UI. Repeat the check in US-38.
+- Show a switchable six-string neck below the tab. Match the fixed-bridge Ibanez RG reference in the [design preview](../design/README.md). Place the current cue at the written string and fret, with a different mark for the next position. Keep the two in sync on seek, loop wrap and zoom.
+- Show the suggested finger number and name on a hand diagram. Keep the recommendation visible when the neck is hidden. For an open string show “Open”. For missing guidance show “Unknown” and clear the previous highlight. Never treat a recommended finger as a detected one.
 
 | ID | Work packet | Pts |
 |---|---|---|
 | US-33.1 | Resizable editor with persisted size, and a persisted zoom setting passed to alphaTab's scale. | 1 |
+| US-33.2 | Draw the fretboard and hand cues from US-04 and US-22. Test the same fret with different finger choices, open and unknown positions, a shift to the 24th fret and the start of the next loop. | 2 |

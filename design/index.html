@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Tornado Trainer · Design preview</title>
+  <link rel="stylesheet" href="trainer.css">
+  <script defer src="neck.js"></script>
+  <script defer src="trainer.js"></script>
+</head>
+<body>
+  <main id="trainer" data-host="logic" data-view="practice">
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 42 39" width="38" height="36" aria-hidden="true" fill="currentColor">
+          <path d="M1 7Q19 -1 42 4L36 10Q18 7 6 12ZM8 15Q22 10 35 13L29 19Q20 17 12 20ZM14 23Q20 20 29 22L24 27L17 28ZM19 31L24 30L15 38Z"/>
+        </svg>
+        <span>Tornado <b>Trainer</b></span>
+      </div>
+      <nav aria-label="Views">
+        <button id="practice-link" aria-pressed="true"><i data-icon="strings"></i>Practice</button>
+        <button id="history-link" aria-pressed="false"><i data-icon="history"></i>History</button>
+      </nav>
+      <div id="hosts" role="group" aria-label="Preview host">
+        <button data-switch="logic" aria-pressed="true"><i data-icon="logic"></i>Logic Pro</button>
+        <button data-switch="browser" aria-pressed="false"><i data-icon="globe"></i>Browser</button>
+      </div>
+      <button id="theme" class="icon" aria-label="Switch colour theme"><i data-icon="sun"></i></button>
+    </header>
+
+    <div class="session">
+      <div class="study">
+        <svg id="art" role="img" aria-label="Original orange contour drawing" viewBox="0 0 100 100"></svg>
+        <div>
+          <h1>Solo study 01</h1>
+          <div class="metadata"><span>Lead guitar</span><span>E standard</span><span>4/4</span></div>
+        </div>
+      </div>
+      <div class="transport browser-only" role="group" aria-label="Simulated transport">
+        <button id="restart" class="icon" aria-label="Back to start"><i data-icon="restart"></i></button>
+        <button id="play" class="icon" aria-label="Play simulation"><i data-icon="play"></i></button>
+        <button id="click" aria-pressed="true" class="icon" aria-label="Metronome"><i data-icon="metro"></i></button>
+        <button id="guide" aria-pressed="true" class="icon" aria-label="Mute lead guitar"><i data-icon="mute"></i></button>
+      </div>
+      <div id="input" class="logic-only">
+        <div class="small">Input <span id="level">−12 dB</span></div>
+        <div class="meter" aria-hidden="true"></div>
+      </div>
+      <div class="readouts">
+        <div><div class="small">Bar · Beat</div><div class="value" id="position">03.02</div></div>
+        <div><div class="small">Tempo</div><div class="value"><span id="tempo">120</span> <small>BPM</small></div></div>
+        <div>
+          <div class="small">Speed</div>
+          <div class="speed-control">
+            <button class="browser-only icon" id="slower" aria-label="Decrease speed"><i data-icon="minus"></i></button>
+            <div class="value" id="speed">75%</div>
+            <button class="browser-only icon" id="faster" aria-label="Increase speed"><i data-icon="plus"></i></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section id="practice" aria-label="Practice">
+      <div class="paper">
+        <div class="toolbar">
+          <div class="tab-title">
+            <h2>Tablature</h2>
+            <span class="sync" id="sync"></span>
+          </div>
+          <div class="tools">
+            <button id="show-neck" aria-pressed="true" aria-label="Show fretboard"><i data-icon="neck"></i><span>Fretboard</span></button>
+            <div class="loop logic-only"><i data-icon="loop"></i>Bars 1–4</div>
+            <label class="loop browser-only">
+              <i data-icon="loop"></i>
+              <select id="loop" aria-label="Loop range">
+                <option value="1-4">Bars 1–4</option>
+                <option value="1-2">Bars 1–2</option>
+                <option value="2-3">Bars 2–3</option>
+                <option value="3-4">Bars 3–4</option>
+                <option value="2-2">Bar 2</option>
+                <option value="off">Loop off</option>
+              </select>
+              <i data-icon="down"></i>
+            </label>
+            <div class="zoom">
+              <button id="zoom-out" class="icon" aria-label="Zoom out"><i data-icon="minus"></i></button>
+              <output id="scale">100%</output>
+              <button id="zoom-in" class="icon" aria-label="Zoom in"><i data-icon="plus"></i></button>
+            </div>
+            <button id="focus" class="icon" aria-label="Focus on tablature" aria-pressed="false"><i data-icon="focus"></i></button>
+          </div>
+        </div>
+        <div id="score" aria-label="Four bars of original guitar tablature"></div>
+        <div id="neck">
+          <div class="neck-stage">
+            <canvas id="wood" aria-hidden="true"></canvas>
+            <canvas id="dots" role="img" aria-label="Guitar fretboard"></canvas>
+            <div class="neck-label" id="neck-label"></div>
+          </div>
+          <div id="hand" aria-label="Suggested fretting finger">
+            <span class="small">Suggested finger</span>
+            <svg viewBox="0 0 142 122" aria-hidden="true">
+              <path class="palm" d="M56 119C52 105 27 99 19 83L5 61Q1 50 12 51C22 52 24 65 34 65L26 21C24 7 39 5 42 17L52 54 51 12C51 -1 68 -1 68 11L71 53 79 15C81 3 98 6 96 18L91 56 105 30C111 19 124 25 120 37L109 74Q106 90 96 101L93 119"/>
+              <path class="crease" d="M34 65Q56 74 55 94M50 69Q68 59 92 66M52 80Q64 73 79 76M34 45l8-2m16-6h7m17 3 8 1m16 6 7 3"/>
+              <g transform="translate(33 18)"><circle r="13"/><text>1</text></g>
+              <g transform="translate(59 11)"><circle r="13"/><text>2</text></g>
+              <g transform="translate(88 16)"><circle r="13"/><text>3</text></g>
+              <g transform="translate(114 32)"><circle r="13"/><text>4</text></g>
+            </svg>
+            <b id="suggestion"></b>
+            <span id="next-finger"></span>
+          </div>
+        </div>
+        <div class="paper-foot">
+          <div class="legend">
+            <span><i class="hit" data-icon="check"></i>Hit</span>
+            <span><i class="wrong" data-icon="x"></i>Wrong</span>
+            <span><i class="miss" data-icon="miss"></i>Missed</span>
+            <span><i data-icon="timing"></i>Early / late</span>
+          </div>
+          <div id="detail" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <section id="sound" class="browser-only" aria-label="Guitar sound">
+        <div class="monitor">
+          <div class="small">Input <span>−12 dB</span></div>
+          <div class="meter"></div>
+          <button id="listen" aria-pressed="false"><i data-icon="phones"></i>Monitor <span class="switch"></span></button>
+        </div>
+        <div class="amp">
+          <button id="amp-power" class="power" aria-pressed="true" aria-label="Amplifier"><i data-icon="power"></i>Amp</button>
+          <div id="dials"></div>
+        </div>
+        <div class="cab">
+          <button class="power" id="cab-power" aria-pressed="true" aria-label="Speaker cabinet"><i data-icon="power"></i>4×12 cab</button>
+          <div class="mics">
+            <label>Mic A <select id="mic-a" aria-label="Microphone A"></select></label>
+            <label>Mic B <select id="mic-b" aria-label="Microphone B"></select></label>
+            <label class="blend">Blend <input id="blend" type="range" min="0" max="100" step="1" value="35" aria-label="Microphone B blend"><output id="mix">35%</output></label>
+          </div>
+        </div>
+      </section>
+
+      <div class="feedback">
+        <section class="summary">
+          <div class="heading">
+            <h2 id="pass-title">Last pass</h2>
+            <div class="sub" id="pass-meta"></div>
+          </div>
+          <div class="counts" id="result"></div>
+          <div id="action"></div>
+        </section>
+        <section class="ladder">
+          <div class="heading">
+            <h2>Tempo ladder</h2>
+            <span class="sub" id="streak"></span>
+          </div>
+          <div id="steps"></div>
+          <div class="next" id="goal"></div>
+        </section>
+      </div>
+    </section>
+
+    <section id="history" hidden>
+      <div class="heading">
+        <h2>Practice history</h2>
+        <div class="sub">Solo study 01 · Lead guitar</div>
+      </div>
+      <div id="records"></div>
+    </section>
+
+    <footer><span><i data-icon="wave"></i>Silent design preview</span><span>Original exercise · Simulated guitar input</span></footer>
+    <noscript>Enable JavaScript to see the interactive design preview.</noscript>
+  </main>
+</body>
+</html>
