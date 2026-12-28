@@ -19,3 +19,24 @@ add_executable(core_tests plugin/tests/CoreTests.cpp)
 target_include_directories(core_tests PRIVATE plugin/core)
 target_link_libraries(core_tests PRIVATE Catch2::Catch2WithMain)
 add_test(NAME core COMMAND core_tests)
+
+if(APPLE)
+    juce_add_binary_data(PracticeResources SOURCES "${CMAKE_BINARY_DIR}/ui.zip")
+    juce_add_plugin(TornadoTrainer
+        COMPANY_NAME "KVDB"
+        BUNDLE_ID "be.kvandebeek.tornadotrainer"
+        PRODUCT_NAME "Tornado Trainer"
+        PLUGIN_MANUFACTURER_CODE Kvdb
+        PLUGIN_CODE TnTr
+        FORMATS AU
+        AU_MAIN_TYPE kAudioUnitType_Effect
+        AU_SANDBOX_SAFE TRUE
+        NEEDS_WEB_BROWSER TRUE
+        COPY_PLUGIN_AFTER_BUILD FALSE)
+    target_sources(TornadoTrainer PRIVATE plugin/Processor.cpp plugin/Editor.cpp)
+    target_compile_definitions(TornadoTrainer PUBLIC
+        JUCE_WEB_BROWSER=1 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+    target_link_libraries(TornadoTrainer PRIVATE
+        PracticeResources juce::juce_audio_processors juce::juce_gui_extra
+        PUBLIC juce::juce_recommended_config_flags)
+endif()

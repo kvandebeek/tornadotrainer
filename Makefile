@@ -38,3 +38,9 @@ install: build
 
 validate:
 	auval -v aufx TnTr Kvdb
+
+.PHONY: verify-audio
+verify-audio:
+	mkdir -p "$(BUILD_DIR)"
+	xcrun clang++ -std=c++20 -framework AudioToolbox plugin/tests/InstalledAU.cpp -o "$(BUILD_DIR)/verify-audio"
+	"$(BUILD_DIR)/verify-audio"
