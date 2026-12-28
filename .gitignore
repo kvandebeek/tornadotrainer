@@ -28,3 +28,4 @@ node_modules/
 /cmake-build-*/
 /ui/coverage/
 /ui/.vite/
+/ui/public/detector.wasm

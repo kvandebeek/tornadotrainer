@@ -1,4 +1,5 @@
 import { at, ticks, type Span, type Study } from './score'
+import type { Signal } from './judge'
 import type { Position } from './position'
 
 export type Change = 'none' | 'play' | 'stop' | 'seek' | 'wrap' | 'sync' | 'unavailable'
@@ -6,6 +7,12 @@ export interface Frame extends Position {
   change: Change
   sequence: number
   dropped: number
+  generation?: number
+  elapsed?: number
+  rate?: number
+  buffer?: number
+  lost?: number
+  notes?: Signal[]
 }
 type Receiver = (frame: Frame) => void
 interface Backend {
@@ -18,8 +25,14 @@ export function connect(receive: Receiver, backend: Backend) {
   backend.emitEvent('ready', {})
 }
 
+export interface Host extends Backend {
+  addEventListener(name: 'transport', receive: Receiver): unknown
+  addEventListener(name: 'history'|'preferences'|'tab'|'warning', receive: (data: any) => void): unknown
+  emitEvent(name: 'ready'|'log'|'save'|'openTab', data: object): void
+}
+
 export function nativeHost() {
-  const backend = (window as Window & { __JUCE__?: { backend: Backend } }).__JUCE__?.backend
+  const backend = (window as Window & { __JUCE__?: { backend: Host } }).__JUCE__?.backend
   if (!backend && !['http:', 'https:'].includes(location.protocol))
     throw new Error('The Audio Unit bridge did not start. Reopen the editor.')
   return backend

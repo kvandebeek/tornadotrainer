@@ -38,6 +38,7 @@ struct Host
     double bpm = 120;
     double rate = 0, tone = 0;
     int64_t cursor = 0;
+    bool running = false;
 
     explicit Host(AudioComponent component)
     {
@@ -58,11 +59,12 @@ struct Host
             if (bar) *bar = 4 * int(static_cast<Host*>(data)->ppq / 4);
             return noErr;
         };
-        callbacks.transportStateProc = [](void*, Boolean* playing, Boolean* changed, Float64* samples,
+        callbacks.transportStateProc = [](void* data, Boolean* playing, Boolean* changed, Float64* samples,
                                            Boolean* cycle, Float64* start, Float64* end) -> OSStatus {
-            if (playing) *playing = false;
+            const auto* host = static_cast<Host*>(data);
+            if (playing) *playing = host->running;
             if (changed) *changed = true;
-            if (samples) *samples = 0;
+            if (samples) *samples = double(host->cursor);
             if (cycle) *cycle = true;
             if (start) *start = 0;
             if (end) *end = 16;
@@ -171,6 +173,44 @@ struct Host
         }
     }
 
+    NSString* evaluate(NSString* expression)
+    {
+        WKWebView* web = findBrowser(window.contentView);
+        __block NSString* result = nil;
+        [web evaluateJavaScript:expression completionHandler:^(id value, NSError* error) {
+            result = error ? error.description : [value description];
+        }];
+        for (int i=0; !result && i<100; ++i) pump(.01);
+        return result;
+    }
+
+    void practice()
+    {
+        // Partial pass only. Exercise the installed audio and browser bridges
+        // without inserting synthetic scores in the user's practice log.
+        tone = 0;
+        for (int i=0; i<30; ++i) render(0,120);
+        pump(.06);
+        running = true;
+        const auto start = cursor;
+        while (cursor-start < 1.04*rate)
+        {
+            const double seconds = double(cursor-start)/rate;
+            tone = seconds < .18 ? 146.832 : seconds >= .27 && seconds < .42 ? 440 :
+                   seconds >= .755 && seconds < .95 ? 261.626 : 0;
+            render(seconds*2,120);
+        }
+        pump(.14);
+        NSString* marks = evaluate(@"['hit','wrong','missed'].map(type => "
+            "document.querySelectorAll('#marks .'+type).length).join('/') + ' ' + "
+            "document.getElementById('judging').textContent");
+        std::printf("Live partial pass (hit/wrong/missed): %s\n", marks.UTF8String);
+        if (![marks hasPrefix:@"2/1/1 "]) std::exit(1);
+        running = false;
+        evaluate(@"document.getElementById('plus').click();'ok'");
+        pump(.12);
+    }
+
     void snapshot(NSString* path)
     {
         WKWebView* web = findBrowser(window.contentView);
@@ -236,6 +276,7 @@ int main(int argc, char** argv)
             a.expect(0);
             a.render(2, 112);
             a.expect(112, @"|A4 ");
+            a.practice();
             a.close();
         }
         for (int i = 1; i <= 5; ++i)
@@ -244,6 +285,8 @@ int main(int argc, char** argv)
                 a.render(i, 105 + i);
                 a.open();
                 a.expect(105 + i);
+                if (![[a.evaluate(@"document.getElementById('scale').textContent") description] isEqualToString:@"125%"])
+                    check(kAudio_ParamError, "persist practice zoom");
                 b.render(5, 151);
                 b.expect(151);
                 a.close();

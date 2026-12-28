@@ -115,8 +115,8 @@ const PLAN = [
       ["US-09.2", "Load, identify, restore and relink local scores", 2, "doing"],
     ]},
     { id: "US-10", title: "I can pick the lead guitar track and the solo's bars", packets: [
-      ["US-10.1", "Track selector; E standard tuning check with warning", 1, "doing"],
-      ["US-10.2", "Validate and remember the full solo range and repeat occurrence", 1, "doing"],
+      ["US-10.1", "Track selector; E standard tuning check with warning", 1, "done"],
+      ["US-10.2", "Validate and remember the full solo range and repeat occurrence", 1, "done"],
     ]},
     { id: "US-11", title: "The tab follows Logic's playhead", packets: [
       ["US-11.1", "Map host position to ticks across pickups, repeats and meter changes", 1, "doing"],
@@ -133,7 +133,7 @@ const PLAN = [
       ["US-13.3", "docs/logic-setup.md; manual bar-alignment check", 1, "todo"],
     ]},
     { id: "US-14", title: "I can practise at any tempo and see it as a percentage", packets: [
-      ["US-14.1", "Original tempo map from tab; BPM and percentage in UI", 1, "doing"],
+      ["US-14.1", "Original tempo map from tab; BPM and percentage in UI", 1, "done"],
       ["US-14.2", "Verify Varispeed against elapsed time and document the result", 1, "todo"],
     ]},
     { id: "US-15", title: "I can play along with the original recording, slowed without changing pitch", packets: [
@@ -151,12 +151,12 @@ const PLAN = [
       ["US-17.2", "Tests: picked, legato, repeated notes, fast run", 1, "done"],
     ]},
     { id: "US-18", title: "My notes reach the UI with Logic's position", packets: [
-      ["US-18.1", "Stamp original onsets and test delayed events and queue overflow", 1, "todo"],
-      ["US-18.2", "\"Heard\" strip; reference pitch setting; mock replay", 1, "doing"],
+      ["US-18.1", "Stamp original onsets and test delayed events and queue overflow", 1, "done"],
+      ["US-18.2", "\"Heard\" strip; reference pitch setting; mock replay", 1, "done"],
     ]},
     { id: "US-19", title: "Timing is judged fairly despite audio latency", packets: [
-      ["US-19.1", "Apply one signed offset per host and audio setup", 1, "todo"],
-      ["US-19.2", "Calibrate against eight clicks and test retries and outliers", 1, "todo"],
+      ["US-19.1", "Apply one signed offset per host and audio setup", 1, "doing"],
+      ["US-19.2", "Calibrate against eight clicks and test retries and outliers", 1, "doing"],
     ]},
     { id: "US-20", title: "Bends and vibrato are heard as what they are", packets: [
       ["US-20.1", "Track glide and release under one attack ID", 1, "done"],
@@ -174,55 +174,55 @@ const PLAN = [
     ]},
     { id: "US-23", title: "Each note I play is matched to the tab", packets: [
       ["US-23.1", "Incremental matcher: hit, wrong, missed, extra, timing error", 2, "done"],
-      ["US-23.2", "Test competing attacks, exact boundaries, seeks and delayed wraps", 1, "doing"],
+      ["US-23.2", "Test competing attacks, exact boundaries, seeks and delayed wraps", 1, "done"],
     ]},
     { id: "US-24", title: "I see my playing on the tab as I play", packets: [
-      ["US-24.1", "Overlay on the tab: hit, wrong and missed colours", 2, "todo"],
-      ["US-24.2", "Show detected pitches, suggested frets and extras", 1, "doing"],
+      ["US-24.1", "Overlay on the tab: hit, wrong and missed colours", 2, "doing"],
+      ["US-24.2", "Show detected pitches, suggested frets and extras", 1, "done"],
     ]},
     { id: "US-25", title: "I see whether I was early or late", packets: [
-      ["US-25.1", "Early/late tick with on-time threshold", 1, "doing"],
+      ["US-25.1", "Early/late tick with on-time threshold", 1, "done"],
     ]},
     { id: "US-26", title: "My bends are judged on pitch", packets: [
       ["US-26.1", "Check bends, releases and slides in order", 1, "done"],
-      ["US-26.2", "Mark flat, sharp and incomplete gestures", 1, "todo"],
+      ["US-26.2", "Mark flat, sharp and incomplete gestures", 1, "done"],
     ]},
     { id: "US-27", title: "Detector and matcher agree end to end", packets: [
-      ["US-27.1", "Plucked-string synth test helper", 1, "todo"],
-      ["US-27.2", "Compare fresh native detections to reviewed events at two speeds", 1, "todo"],
-      ["US-27.3", "Run fresh and saved events through the matcher and mutate one pitch", 1, "todo"],
+      ["US-27.1", "Plucked-string synth test helper", 1, "done"],
+      ["US-27.2", "Compare fresh native detections to reviewed events at two speeds", 1, "done"],
+      ["US-27.3", "Run fresh and saved events through the matcher and mutate one pitch", 1, "done"],
     ]},
     { id: "US-28", title: "The tab is re-checked by the detector", packets: [
       ["US-28.1", "Prepare and align a local guitar stem", 1, "todo"],
-      ["US-28.2", "Test per-bar comparison of supplied tab and stem", 1, "todo"],
+      ["US-28.2", "Test per-bar comparison of supplied tab and stem", 1, "done"],
       ["US-28.3", "Review flags and save local tab-v2 if needed", 1, "todo"],
     ]},
   ]},
   { id: "7", title: "Practising up to full speed", stories: [
     { id: "US-29", title: "I get a result after every pass", packets: [
-      ["US-29.1", "Finalise a pass once and verify credited speed and counts", 1, "todo"],
-      ["US-29.2", "Summarise errors per bar and flag the hardest bar", 1, "todo"],
+      ["US-29.1", "Finalise a pass once and verify credited speed and counts", 1, "done"],
+      ["US-29.2", "Summarise errors per bar and flag the hardest bar", 1, "done"],
     ]},
     { id: "US-30", title: "My practice is remembered", packets: [
-      ["US-30.1", "Store pass summaries once and handle write failures", 1, "todo"],
-      ["US-30.2", "Separate history by tab revision, track, range and settings", 1, "todo"],
+      ["US-30.1", "Store pass summaries once and handle write failures", 1, "done"],
+      ["US-30.2", "Separate history by tab revision, track, range and settings", 1, "done"],
     ]},
     { id: "US-31", title: "The tool tells me when to raise the tempo", packets: [
-      ["US-31.1", "Test strict clean passes, streak resets and faster passes", 1, "todo"],
-      ["US-31.2", "Ladder display with next target", 1, "todo"],
+      ["US-31.1", "Test strict clean passes, streak resets and faster passes", 1, "done"],
+      ["US-31.2", "Ladder display with next target", 1, "done"],
     ]},
     { id: "US-32", title: "I know when I have reached the goal", packets: [
-      ["US-32.1", "Derive mastery and date from full-range passes only", 1, "todo"],
+      ["US-32.1", "Derive mastery and date from full-range passes only", 1, "done"],
     ]},
     { id: "US-33", title: "I can read the tab and see which finger to use", packets: [
-      ["US-33.1", "Resizable window and zoom, both remembered", 1, "doing"],
+      ["US-33.1", "Resizable window and zoom, both remembered", 1, "done"],
       ["US-33.2", "Show current and next finger positions on the neck and hand", 2, "doing"],
     ]},
   ]},
   { id: "8", title: "Standalone in the browser, with amp, cabinet and microphones", stories: [
     { id: "US-34", title: "I can open the trainer in a browser and load my tab", packets: [
-      ["US-34.1", "Browser bridge and make web; tab file stored in IndexedDB", 1, "todo"],
-      ["US-34.2", "Test settings, history and storage failures in the browser", 1, "todo"],
+      ["US-34.1", "Browser bridge and make web; tab file stored in IndexedDB", 1, "doing"],
+      ["US-34.2", "Test settings, history and storage failures in the browser", 1, "doing"],
     ]},
     { id: "US-35", title: "I can play, stop, loop and set the tempo in the page", packets: [
       ["US-35.1", "Load local synth resources and publish the player timeline", 2, "todo"],
@@ -233,8 +233,8 @@ const PLAN = [
       ["US-36.2", "docs/browser-setup.md; manual latency check", 1, "todo"],
     ]},
     { id: "US-37", title: "The detector core runs as WebAssembly", packets: [
-      ["US-37.1", "Emscripten build of plugin/core with a C interface; make wasm", 2, "todo"],
-      ["US-37.2", "Compare WebAssembly and native results on identical samples", 1, "todo"],
+      ["US-37.1", "Emscripten build of plugin/core with a C interface; make wasm", 2, "done"],
+      ["US-37.2", "Compare WebAssembly and native results on identical samples", 1, "done"],
     ]},
     { id: "US-38", title: "My playing is judged in the browser", packets: [
       ["US-38.1", "Map dry input frames to player position across seeks and wraps", 2, "todo"],

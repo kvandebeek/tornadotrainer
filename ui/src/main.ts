@@ -2,24 +2,24 @@ import './screen.css'
 import '../../design/neck.js'
 import fixture from '../../fixtures/lick.alphatex?url'
 import { connect, nativeHost, PracticeClock, type Frame } from './bridge'
+import { Session } from './session'
+import { calibration, type Entry } from './progress'
+import { el, show, panel } from './panel'
+import { appendLocal, fingerprint, localLog, localPreferences, numberIn, savedTab, type Preferences, type StoredTab } from './persist'
 import { barBeat } from './position'
 import { Notation } from './notation'
 import {
   at, cycleTicks, fingerLabel, following, hostTick, marker, pitchName, pitchReading, readScore,
-  selectTrack, ticks, type Cue, type Marker, type Span, type Study
+  selection, intersection, speedAt, referenceAt, selectTrack, ticks, type Cue, type Marker, type Span, type Study
 } from './score'
 
 declare global {
   function paintNeck(wood: HTMLCanvasElement, dots: HTMLCanvasElement, positions: Marker[]): void
 }
 
-const el = (id: string) => document.getElementById(id)!
 const select = (id: string) => el(id) as HTMLSelectElement
 const input = (id: string) => el(id) as HTMLInputElement
 const button = (id: string) => el(id) as HTMLButtonElement
-const show = (id: string, value: string) => {
-  if (el(id).textContent !== value) el(id).textContent = value
-}
 const error = (msg: string) => { show('error', msg); el('error').hidden = !msg }
 const now = () => performance.now()
 
@@ -63,6 +63,23 @@ async function start() {
   if (!response.ok) throw new Error('Missing practice exercise.')
   const original = readScore(new Uint8Array(await response.arrayBuffer()), 'lick.alphatex')
   let study = original
+  let prefs: Preferences = {}
+  let revision = 'exercise-01-v1'
+  let device = host ? 'Logic' : 'Browser'
+  let solo: Span = [0,original.end]
+  let log: Entry[] = []
+  let recent: string[] = []
+  let session: Session
+  let blocked = false
+  let cueKey = ''
+  let clicks: number[] | undefined
+  let strikes: number[] = []
+  let proposal: number | undefined
+  const unsaved = () => error('Could not save locally. The current session is still available.')
+  function setup() {
+    return {revision, track:study.track, device, concert:numberIn(prefs.concert,400,480,440),
+      offset:numberIn(prefs.offsets?.[device],-200,200,0)}
+  }
   let clock: PracticeClock | undefined
   let frame: Frame = { sequence: 0, change: 'sync', dropped: 0 }
   let offset = 0
@@ -82,6 +99,66 @@ async function start() {
   const meter = Array.from({ length: 24 }, () => document.querySelector('.meter')!.appendChild(document.createElement('i')))
   const notation = new Notation(target => clock?.seek(target, now()), error)
 
+  function save() {
+    if (blocked) return
+    const bars: Span = [study.bars.findIndex(b=>b.start===solo[0]),study.bars.findIndex(b=>b.end===solo[1])]
+    prefs = {...prefs, revision, zoom, neck:!el('neck').hidden,
+      scores:{...prefs.scores, [revision]:{track:study.track, bars, anchor:offset}}}
+    if (host) host.emitEvent('save',prefs)
+    else try { localStorage.setItem('trainer.settings.v1',JSON.stringify(prefs)) } catch { unsaved() }
+  }
+  function review() {
+    const range = intersection(solo,cycle) ?? solo
+    panel(study,tick,setup(),solo,range,log)
+    cueKey = range.join() + '/' + referenceAt(study.tempos,tick)
+  }
+  function resetSession() {
+    session = new Session(study,solo,setup())
+    notation.mark(undefined,20)
+    input('delay').value = String(setup().offset)
+    input('concert').value = String(setup().concert)
+    input('tolerance').value = String(numberIn(prefs.threshold,0,80,20))
+    show('judging', host ? session.status : 'Silent practice')
+    review()
+  }
+
+  function record(entry: Entry) {
+    log.push(entry)
+    if (host) host.emitEvent('log',entry)
+    else try { log = appendLocal(entry) } catch { unsaved() }
+    review()
+  }
+
+  function resetCalibration() {
+    clicks = proposal = undefined
+    el('accept').hidden = el('cancel').hidden = true
+    show('calibrate','Calibrate')
+    show('advice','Use a positive offset for late input. Timing marks use the on-time threshold for display only.')
+  }
+  function calibrate(f:Frame) {
+    if (!clicks || f.elapsed===undefined || f.ppq===undefined || !f.bpm) return
+    if (f.change==='wrap' || f.change==='seek' || !f.playing || f.bpm!==frame.bpm) {
+      resetCalibration()
+      show('advice','Playback changed. Retry at a steady tempo with cycle off.')
+      return
+    }
+    const start = clicks[0]-200, finish = clicks[7]+200
+    for (const signal of f.notes ?? [])
+      if (signal.kind==='on' && signal.ms>=start && signal.ms<=finish) strikes.push(signal.ms)
+    if (f.elapsed <= finish+50) {
+      const beat = clicks.filter(t=>t<=f.elapsed!).length
+      show('advice',beat ? 'Click '+beat+' / 8   ·   '+strikes.length+' attacks' : 'Get ready · eight muted attacks, one per click')
+      return
+    }
+    const measured = calibration(clicks,strikes)
+    clicks = undefined
+    if (!measured) { show('advice','Missed or doubled a click. Retry when ready.'); return }
+    proposal = measured.median
+    input('delay').value = String(proposal)
+    el('accept').hidden = false
+    show('advice','Proposed '+proposal+' ms · spread '+measured.spread+' ms. Adjust if needed, then accept.')
+  }
+
   function update(force = false) {
     const ppq = frame.ppq
     const downbeat = host ? offset : study.pickup / ticks
@@ -89,18 +166,24 @@ async function start() {
     const range = cycleTicks(frame.cycle, downbeat, study.pickup)
     const changed = range?.join() !== cycle?.join()
     cycle = range
-    const cue = at(study.cues, tick)
+    const inside = tick >= solo[0] && tick < solo[1]
+    const cue = inside ? at(study.cues, tick) : undefined
+    const clip = range && intersection(solo,range)
     if (force || changed || first || cue !== previous) {
-      notation.draw(tick, cycle)
-      drawNeck(cue, cue && following(study, cue, cycle))
+      notation.draw(inside ? tick : -1, clip)
+      const next = cue && following(study, cue, cycle)
+      drawNeck(cue, next && next.start >= solo[0] && next.start < solo[1] ? next : undefined)
       previous = cue
       first = false
     }
+    const ratio = speedAt(study.tempos,tick,frame.bpm)
+    show('percent',ratio ? Number(ratio.toFixed(1))+'%' : '—')
+    if (cueKey !== (intersection(solo,range) ?? solo).join()+'/'+referenceAt(study.tempos,tick)) review()
     show('position', barBeat(frame))
     show('tempo', frame.bpm ? String(Math.round(frame.bpm * 10) / 10) : '—')
     show('meter', frame.meter?.join('/') ?? '—')
     show('sync', missing ? 'Idle · play or monitor' : frame.playing === undefined || ppq === undefined ? 'Position unavailable'
-      : tick < 0 ? 'Lead-in' : tick >= study.end ? 'End of tab' : frame.playing ? 'Playing' : 'Stopped')
+      : tick < solo[0] ? 'Lead-in' : tick >= solo[1] ? 'End of solo' : frame.playing ? 'Playing' : 'Stopped')
     el('sync').dataset.playing = String(frame.playing === true)
     show('cycle', frame.looping === false ? 'Cycle off' : frame.cycle ? frame.cycle.map(n =>
       Number(n.toFixed(2))).join('–') + ' QN' : 'Cycle —')
@@ -113,7 +196,7 @@ async function start() {
       el('play-icon').setAttribute('d', playing ? 'M6 5h4v14H6zM14 5h4v14h-4z' : 'M6 4v16l14-8z')
       if (!range) select('loop').value = '0'
     } else {
-      show('heard', pitchReading(frame.frequency))
+      show('heard', pitchReading(frame.frequency,setup().concert))
       const db = frame.peak ? 20 * Math.log10(frame.peak) : -Infinity
       show('level', frame.peak === undefined ? '—' : (db <= -60 ? '−∞' : Math.round(db)) + ' dB')
       meter.forEach((s, i) => { s.className = db > i * 2.5 - 60 ? i > 20 ? 'hot' : 'on' : '' })
@@ -123,19 +206,64 @@ async function start() {
   function receive(next: Frame) {
     if (next.dropped > frame.dropped && next.change !== 'sync')
       error('Some host updates were missed. Resynchronised to the latest position.')
+    if (host && next.rate) {
+      const current = 'Logic '+next.rate+' Hz / '+next.buffer
+      if (device!==current) {
+        if (device!=='Logic' && prefs.offsets?.[current] === undefined)
+          show('advice','Audio setup changed. Check the timing offset before scoring.')
+        device=current
+        resetSession()
+      }
+    }
+    if (clicks) calibrate(next)
     frame = next
     lastFrame = now()
     missing = false
     update()
+    if (!host || blocked) return
+    for (const signal of next.notes ?? []) if (signal.kind==='on') {
+      recent = [...recent.slice(-4),pitchReading(signal.hz,setup().concert).split(' ')[0]]
+      show('recent-notes','Heard   '+recent.join('  ·  '))
+    }
+    if (clicks || proposal!==undefined) return
+    const exact = next.ppq === undefined ? -1 : (next.ppq-offset)*ticks + study.pickup
+    for (const entry of session.push(next,exact,cycle)) record(entry)
+    show('judging',session.status)
+    el('judging').dataset.live = String(session.status==='Listening')
+    notation.mark(session.display,numberIn(prefs.threshold,0,80,20))
   }
 
-  function load(next: Study) {
+  function load(next: Study, reset = false) {
     study = next
-    offset = 0
+    const known = prefs.scores?.[revision]
+    if (!reset && known && study.choices.includes(known.track) && known.track!==study.track)
+      study = selectTrack(study.score,known.track)
+    offset = numberIn(known?.anchor,-1000000,1000000,0)
+    const saved = known?.bars
+    solo = [0,study.end]
+    if (!reset && Array.isArray(saved)) {
+      try { solo = selection(study,saved[0],saved[1]) } catch { /* Reset obsolete ranges. */ }
+    }
+    const occurrences = new Map<number,number>()
+    const names = study.bars.map(b=>{
+      const visit = 1 + (occurrences.get(b.index) ?? 0)
+      occurrences.set(b.index,visit)
+      return String(b.index+1)+(visit>1 ? ' · repeat '+visit : '')
+    })
+    for (const id of ['first','last'])
+      select(id).replaceChildren(...names.map((label,i)=>new Option(label,String(i))))
+    const start = study.bars.findIndex(b=>b.start===solo[0])
+    const end = study.bars.findIndex(b=>b.end===solo[1])
+    select('first').value = String(start)
+    select('last').value = String(end)
+    show('scope','Solo  '+names[start]+' – '+names[end])
+    el('neck').hidden = prefs.neck===false
+    el('show-neck').setAttribute('aria-pressed',String(!el('neck').hidden))
+    resetCalibration()
     first = true
     error('')
     show('title', study.score.title || 'Untitled study')
-    show('source', study.score === original.score ? 'Original study · 4 bars' : 'Local score · This window only')
+    show('source', study.score === original.score ? 'Original study · 4 bars' : 'Local score · '+revision.slice(0,8))
     el('reset').hidden = study.score === original.score
     const track = select('track')
     track.replaceChildren(...study.choices.map(i => new Option(study.score.tracks[i].name || 'Track ' + (i + 1), String(i))))
@@ -144,41 +272,87 @@ async function start() {
     show('tuning', study.tuning)
     el('tuning').classList.toggle('warn', study.tuning !== 'E standard')
     notation.show(study)
+    resetSession()
     if (host) {
       update(true)
       return
     }
     const loop = select('loop')
-    loop.replaceChildren(new Option('Loop off', '0'), new Option('Full study', '1'))
-    ranges = [undefined, [0, study.end]]
+    loop.replaceChildren(new Option('Loop off', '0'), new Option('Full solo', '1'))
+    ranges = [undefined, solo]
     study.bars.forEach((bar, i) => {
       const add = (title: string, end: number) => {
         loop.add(new Option(title, String(ranges.length)))
         ranges.push([bar.start, end])
       }
-      add('Bar ' + (bar.index + 1), bar.end)
+      add('Bar ' + names[i], bar.end)
       const second = study.bars[i + 1]
-      if (second) add('Bars ' + (bar.index + 1) + '–' + (second.index + 1), second.end)
+      if (second) add('Bars ' + names[i] + '–' + names[i+1], second.end)
     })
     loop.value = '1'
     clock = new PracticeClock(study, receive)
     input('speed').value = String(clock.bpm)
-    clock.sync()
+    clock.loop(solo,now())
   }
 
-  load(study)
+  function restore(data: Preferences) {
+    prefs = data
+    blocked = !!prefs.revision && prefs.revision!==revision
+    load(original)
+    if (blocked) show('judging','Locate the saved tab or choose Original study')
+    el('reset').hidden = !blocked
+    changeZoom(numberIn(prefs.zoom,75,175,100)-zoom)
+  }
+  function openTab(tab: StoredTab, restoring = false) {
+    try {
+      const next = readScore(tab.bytes,tab.name)
+      const changed = blocked && prefs.revision!==tab.revision
+      blocked = false
+      revision = tab.revision
+      load(next)
+      if (changed) {
+        blocked = true
+        el('settings').setAttribute('open','')
+        error('Different score revision. Confirm the track and range with Set solo before scoring.')
+      } else save()
+      if (!host && !restoring) savedTab(tab).catch(unsaved)
+    } catch { error('Could not read a six-string guitar part. The previous score is still open.') }
+  }
+
   if (host) {
+    load(study)
+    host.addEventListener('preferences',restore)
+    host.addEventListener('warning',error)
+    host.addEventListener('tab',data => {
+      const bytes = Uint8Array.from(atob(data.bytes),c=>c.charCodeAt(0))
+      openTab({...data,bytes},data.restore)
+    })
+    host.addEventListener('history',data=>{
+      if (!Array.isArray(data)) return error('Practice log unavailable. This session remains in memory.')
+      const stored = new Set(data.map(e=>e.id))
+      log = data.concat(log.filter(e=>!stored.has(e.id)))
+      review()
+    })
     connect(receive, host)
     // Logic also suspends stopped tracks. Its LCD can move without any
     // audio callbacks, so the last position is no longer safe to align to.
     window.setInterval(() => {
       if (!missing && now() - lastFrame > 500) {
         missing = true
+        session.cancel('Unscored · host idle')
+        show('judging',session.status)
+        if (clicks) resetCalibration()
         frame = { sequence: frame.sequence, dropped: frame.dropped, change: 'unavailable' }
         update(true)
       }
     }, 250)
   } else {
+    try { log = localLog(); restore(localPreferences()) } catch { restore({}); unsaved() }
+    try {
+      const tab = await savedTab()
+      if (tab && tab.revision===prefs.revision && tab.revision===await fingerprint(tab.bytes)) openTab(tab,true)
+      else if (blocked) error('Reopen the saved tab to resume practice.')
+    } catch { unsaved() }
     const advance = (ms: number) => {
       if (clock?.playing && ms - lastFrame >= 1000 / 60 - 1) clock.update(ms)
       requestAnimationFrame(advance)
@@ -186,24 +360,74 @@ async function start() {
     requestAnimationFrame(advance)
   }
 
-  el('open').onclick = () => input('file').click()
-  input('file').onchange = async () => {
-    const file = input('file').files?.[0]
-    if (!file) return
-    input('file').value = ''
+  el('open').onclick = () => host ? host.emitEvent('openTab',{}) : input('file').click()
+  async function importFile(file?: File) {
+    if (!file || host) return
     try {
       if (file.size > 10 * 1024 * 1024) return error('Select a score smaller than 10 MB.')
-      const next = readScore(new Uint8Array(await file.arrayBuffer()), file.name)
-      load(next)
-    } catch { error('Could not read a six-string guitar part. The previous score is still open.') }
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      openTab({bytes,name:file.name,revision:await fingerprint(bytes)})
+    } catch { error('Could not open this file. The previous score is still open.') }
   }
-  el('reset').onclick = () => load(original)
-  select('track').onchange = () => load(selectTrack(study.score, Number(select('track').value)))
-  el('align').onclick = () => { if (frame.ppq !== undefined) offset = frame.ppq; update(true) }
-  el('unalign').onclick = () => { offset = 0; update(true) }
+  input('file').onchange = () => { void importFile(input('file').files?.[0]); input('file').value = '' }
+  document.ondragover = e=>e.preventDefault()
+  document.ondrop = e=>{e.preventDefault(); void importFile(e.dataTransfer?.files[0])}
+  el('reset').onclick = () => {
+    revision='exercise-01-v1'
+    blocked = false
+    load(original)
+    save()
+    if (!host) savedTab(null).catch(unsaved)
+  }
+  select('track').onchange = () => { load(selectTrack(study.score, Number(select('track').value)),true); save() }
+  el('align').onclick = () => { if (frame.ppq !== undefined) offset = frame.ppq; resetSession(); save(); update(true) }
+  el('unalign').onclick = () => { offset = 0; resetSession(); save(); update(true) }
+  el('apply').onclick = () => {
+    if (blocked && study===original) return error('Locate the saved tab or choose Original study.')
+    try {
+      solo = selection(study,+select('first').value,+select('last').value)
+      blocked = false
+      save()
+      load(study)
+      el('settings').removeAttribute('open')
+    } catch { error('Select a first and last bar in playback order.') }
+  }
+  function applySettings() {
+    if (['concert','delay','tolerance'].some(id=>!input(id).value || !input(id).checkValidity()))
+      return error('Check the reference pitch, offset and on-time threshold.')
+    prefs.concert = input('concert').valueAsNumber
+    prefs.threshold = input('tolerance').valueAsNumber
+    prefs.offsets = {...prefs.offsets,[device]:input('delay').valueAsNumber}
+    resetCalibration()
+    resetSession()
+    save()
+    update(true)
+  }
+  for (const id of ['concert','delay','tolerance']) input(id).onchange = () => {
+    if (proposal===undefined && !clicks) applySettings()
+  }
+  el('calibrate').onclick = () => {
+    if (!host || !frame.playing || frame.elapsed===undefined || frame.ppq===undefined || !frame.bpm
+        || frame.looping || frame.meter?.[1]!==4 || frame.bpm>150)
+      return show('advice','Start Logic with its click on, cycle off and a steady 4/4 tempo of 60–150 BPM.')
+    const first = Math.ceil(frame.ppq)+4
+    clicks = Array.from({length:8},(_,i)=>frame.elapsed!+(first+i-frame.ppq!)*60000/frame.bpm!)
+    proposal = undefined
+    strikes = []
+    session.cancel('Calibrating')
+    show('judging',session.status)
+    show('advice','Play one muted attack per click starting at quarter note '+first+'.')
+    show('calibrate','Retry')
+    el('cancel').hidden = false
+    el('accept').hidden = true
+  }
+  el('accept').onclick = applySettings
+  el('cancel').onclick = () => { resetCalibration(); resetSession() }
+  el('calibrate').hidden = !host
   el('show-neck').onclick = () => {
     el('neck').hidden = !el('neck').hidden
     el('show-neck').setAttribute('aria-pressed', String(!el('neck').hidden))
+    save()
     update(true)
   }
   new ResizeObserver(() => update(true)).observe(el('wood'))
@@ -214,8 +438,8 @@ async function start() {
     button('plus').disabled = zoom === 175
     notation.scale(zoom)
   }
-  el('plus').onclick = () => changeZoom(25)
-  el('minus').onclick = () => changeZoom(-25)
+  el('plus').onclick = () => { changeZoom(25); save() }
+  el('minus').onclick = () => { changeZoom(-25); save() }
   el('play').onclick = () => clock?.playing ? clock.stop() : clock?.play(now())
   el('restart').onclick = () => clock?.seek(cycle?.[0] ?? 0, now())
   el('step').onclick = () => {

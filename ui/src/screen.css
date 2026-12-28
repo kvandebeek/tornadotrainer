@@ -75,3 +75,51 @@ footer { flex-wrap: wrap }
   [data-host=logic] .study { flex-basis: 55% }
   [data-host=logic] .readouts { width: 100%; justify-content: space-evenly }
 }
+details { border-bottom: 1px solid var(--edge); color: var(--muted); font-size: 13px }
+summary { padding: 10px 0; cursor: pointer; color: var(--ink); font-weight: 560 }
+summary span { color: var(--muted); font-weight: 430; margin-left: 10px }
+.options, .inspector { display:flex; flex-wrap:wrap; align-items:center; gap:14px; font-size:13px }
+.options { align-items:end; padding: 4px 0 }
+.options label { display:grid; gap:5px; font-size:12px }
+.options :is(input, select, button), .setting { color:var(--ink); border:1px solid var(--edge);
+  border-radius:6px; background:var(--surface); padding:6px 9px; min-height:33px }
+.options input[type=number] { width:82px; cursor:text }
+.options button, #scope, #percent { color:var(--accent) }
+#percent { font-weight:560; margin-left:5px; letter-spacing:0 }
+.inspector { min-height:30px; margin-top:6px; gap:5px 16px; color:var(--muted) }
+#recent-notes { margin-left:auto; color:var(--ink) }
+#mastered { text-align:center; font-weight:600; color:var(--green); padding:10px; background:#60e0b310 }
+.feedback { margin-top:6px }
+#review { margin-top:6px }
+.report { display:grid; grid-template-columns:1fr 1fr; gap:18px; padding:12px 0; line-height:2 }
+.report h2 { color:var(--ink); padding-bottom:6px }
+#hit, .hit, #judging[data-live=true] { color:var(--green) }
+#wrong, .wrong { color:var(--coral) }
+#extras, .extra { color:var(--orange) }
+#missed, .missed { color:#b6bfcf }
+#marks { position:absolute; inset:0; pointer-events:none }
+#marks > span { position:absolute; border-radius:5px; border:1.5px solid; background:currentColor;
+  background:color-mix(in srgb, currentColor 16%, transparent); display:flex; justify-content:center;
+  font:600 11px/1 var(--mono); white-space:nowrap; cursor:help; z-index:2 }
+#marks b { position:absolute; bottom:100%; padding:1px 3px; background:var(--paper); border-radius:3px;
+  pointer-events:auto; font-size:12px }
+#marks small { position:absolute; top:100%; font-size:10px; background:var(--paper); pointer-events:auto }
+#marks .extra { background:transparent; border:0 }
+#marks .extra b { color:var(--orange); font-size:16px }
+#sheet { width:max-content; min-width:100% }
+@media (min-width:961px) {
+  header { height:54px }
+  .session { padding:12px 0 }
+  #neck { height:clamp(170px,22vh,260px) }
+  #hand { gap:4px }
+  #hand svg { max-height:96px }
+  .paper-foot { min-height:37px }
+  .summary,.ladder { padding:13px 18px }
+  .counts { margin:9px 0 }
+  #steps { margin:14px 0 }
+}
+@media (max-width:640px) {
+  .report { grid-template-columns:1fr }
+  .inspector { font-size:12px }
+  #recent-notes { margin-left:0 }
+}

@@ -15,6 +15,9 @@ struct Position
     std::optional<std::array<int, 2>> meter;
     std::optional<std::array<double, 2>> cycle;
     std::optional<bool> playing, looping;
+    double elapsed = 0, rate = 0;
+    uint64_t generation = 0, lost = 0;
+    int buffer = 0;
     float peak = 0;
     std::optional<Pitch> pitch;
 };
@@ -41,10 +44,11 @@ public:
     void publish(const Position& p, int blockSize) noexcept
     {
         const auto change = classify(p);
+        const bool tempoOrRange = p.bpm != previous.bpm || p.cycle != previous.cycle;
         previous = p;
         previousSize = blockSize;
         Frame frame { p, ++sequence, dropped, change };
-        if (change != Change::none)
+        if (change != Change::none || tempoOrRange)
         {
             const auto next = (write + 1) % capacity;
             if (next == consumed.load(std::memory_order_acquire))

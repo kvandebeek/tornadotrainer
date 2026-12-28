@@ -7,7 +7,7 @@ INSTALLED := $(HOME)/Library/Audio/Plug-Ins/Components/$(COMPONENT)
 
 .PHONY: build configure deps ui-build native-test test install validate web
 build: ui-build configure
-	cmake --build "$(BUILD_DIR)" --config $(CONFIG) --parallel $(JOBS)
+	cmake --build "$(BUILD_DIR)" --config $(CONFIG) --parallel $(JOBS) --target TornadoTrainer_AU
 
 configure:
 	cmake -S . -B "$(BUILD_DIR)" -DCMAKE_BUILD_TYPE=$(CONFIG)
@@ -23,16 +23,16 @@ ui-build: deps
 	mkdir -p "$(BUILD_DIR)"
 	cd ui/dist && cmake -E tar cf "$(abspath $(BUILD_DIR))/ui.zip" --format=zip index.html assets
 
-web: deps
+web: deps wasm
 	pnpm --dir ui run dev
 
 native-test: configure
-	cmake --build "$(BUILD_DIR)" --config $(CONFIG) --parallel $(JOBS) --target core_tests
+	cmake --build "$(BUILD_DIR)" --config $(CONFIG) --parallel $(JOBS) --target core_tests history_tests
 	ctest --test-dir "$(BUILD_DIR)" --build-config $(CONFIG) --output-on-failure
 
-test: native-test deps
+test: native-test deps wasm
 	pnpm --dir ui exec tsc --noEmit
-	pnpm --dir ui run test
+	TRAINER_FIXTURES="$(abspath $(BUILD_DIR))" pnpm --dir ui run test
 	node --test tools/tab-diff.test.mjs
 
 install: build
@@ -59,3 +59,10 @@ verify-editor:
 .PHONY: detect-wav
 detect-wav: configure
 	cmake --build "$(BUILD_DIR)" --config $(CONFIG) --parallel $(JOBS) --target detect_wav
+
+.PHONY: wasm
+wasm: ui/public/detector.wasm
+ui/public/detector.wasm: plugin/DetectorApi.cpp plugin/core/Notes.h plugin/core/Pitch.h
+	mkdir -p ui/public
+	em++ -std=c++20 -O3 -fno-exceptions -sSTANDALONE_WASM -sMALLOC=emmalloc --no-entry \
+		-sEXPORTED_FUNCTIONS=_prepare,_samples,_events,_process $< -o $@

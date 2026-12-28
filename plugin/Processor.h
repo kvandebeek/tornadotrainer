@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "core/Transport.h"
+#include "core/Notes.h"
 
 class Trainer final : public juce::AudioProcessor
 {
@@ -21,11 +22,20 @@ public:
     void setCurrentProgram(int) override {}
     const juce::String getProgramName(int) override { return {}; }
     void changeProgramName(int, const juce::String&) override {}
-    void getStateInformation(juce::MemoryBlock&) override {}
-    void setStateInformation(const void*, int) override {}
+    void getStateInformation(juce::MemoryBlock&) override;
+    juce::var preferences();
+    void savePreferences(const juce::var&);
+    struct Delivery { tornado::NoteEvent event; uint64_t generation, sequence; };
+    tornado::EventQueue<Delivery, 2048> events;
+    void setStateInformation(const void*, int) override;
 
     tornado::Transport transport;
 
 private:
-    tornado::PitchDetector detector;
+    juce::CriticalSection stateLock;
+    juce::String state;
+    tornado::Notes detector;
+    double rate = 0;
+    int buffer = 0;
+    uint64_t generation = 0, sequence = 0, lost = 0;
 };

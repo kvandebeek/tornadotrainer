@@ -3,7 +3,11 @@ import {
   PlayerMode, Settings, StaveProfile
 } from '@coderline/alphatab/core'
 import bravura from '@coderline/alphatab/font/Bravura.woff2?url'
-import { at, type Study, type Span } from './score'
+import { possibleFret } from './targets'
+import { timing } from './judge'
+import type { Snapshot } from './session'
+import { show } from './panel'
+import { at, pitchName, type Study, type Span } from './score'
 
 function disabled(): never { throw new Error('The score viewer runs without workers or player audio.') }
 Environment.initializeMain(disabled, disabled)
@@ -45,6 +49,10 @@ export class Notation {
   private bands = document.getElementById('bands')!
   private api = new AlphaTabApi(document.getElementById('notation')!, settings())
   private study!: Study
+  private layer = document.getElementById('marks')!
+  private feedback?: Snapshot
+  private threshold = 20
+  private painted = ''
   private cycleKey = ''
   private tick = -1
   private range?: Span
@@ -53,6 +61,8 @@ export class Notation {
     this.api.error.on(() => error('Could not render this part. Try a different guitar track.'))
     this.api.postRenderFinished.on(() => {
       this.cycleKey = ''
+      this.painted = ''
+      this.mark(this.feedback, this.threshold)
       this.draw(this.tick, this.range)
     })
     this.api.beatMouseDown.on(beat => {
@@ -65,6 +75,7 @@ export class Notation {
 
   show(study: Study) {
     this.study = study
+    this.mark(undefined,20)
     this.viewport.scrollLeft = 0
     this.api.renderScore(study.score, [study.track])
   }
@@ -101,6 +112,71 @@ export class Notation {
       this.bands.append(band)
       painted.add(bar.index)
     }
+  }
+
+  mark(snapshot: Snapshot | undefined, threshold: number) {
+    this.feedback = snapshot
+    this.threshold = threshold
+    const lookup = this.api.boundsLookup
+    if (!snapshot || !lookup) {
+      this.layer.replaceChildren()
+      this.painted = ''
+      show('last-mark','')
+      return
+    }
+    const {result, atMs} = snapshot
+    const seen = new Set<number>()
+    const marks = result.marks.filter(m=>m.state !== 'pending')
+    const last = marks.at(-1)
+    const key = [marks.length, result.extras.length, last?.target.start, last?.error, last?.state, threshold,
+      snapshot.start, at(this.study.bars,this.tick)?.start].join('/')
+    if (this.painted === key) return
+    this.painted = key
+    this.layer.replaceChildren()
+    const badge = (x:number,y:number,w:number,h:number,state:string,icon:string,label:string,detail:string) => {
+      const node = document.createElement('span')
+      node.className = state
+      node.title = detail
+      node.setAttribute('aria-label',detail)
+      const glyph = node.appendChild(document.createElement('b'))
+      glyph.textContent = icon
+      if (label) node.appendChild(document.createElement('small')).textContent = label
+      place(node,x,y,w,h)
+      this.layer.appendChild(node)
+    }
+    let latest = ''
+    const current = at(this.study.cues,this.tick)
+    for (const mark of marks.reverse()) {
+      const cue = at(this.study.cues,mark.target.start)
+      if (!cue || seen.has(cue.beat.id) ||
+        (current && current.visit > cue.visit && this.study.bars[current.visit].index === mark.target.bar-1)) continue
+      seen.add(cue.beat.id)
+      const bounds = lookup.findBeat(cue.beat)
+      if (!bounds) continue
+      const fret = possibleFret(cue,mark.heard)
+      const note = mark.heard === undefined ? '?' : pitchName(Math.round(mark.heard))
+      const signed = Math.round(mark.error ?? 0)
+      const time = (signed>0?'+':'')+signed
+      const hit = mark.state === 'hit'
+      const wrong = mark.state === 'wrong'
+      const label = hit ? time : wrong ? mark.failure ?? note : ''
+      const icon = hit ? '✓'+timing(mark.error!,threshold) : wrong ? '×' : '–'
+      const detail = 'Bar '+mark.target.bar+' · '+(hit ? 'Hit '+time+' ms' : wrong ?
+        mark.failure ?? 'Heard '+note+(fret === undefined ? '' : ' · Possible fret '+fret) : 'Missed')
+      latest ||= detail
+      for (const n of bounds.notes ?? []) {
+        const h = n.noteHeadBounds
+        badge(h.x-4,h.y-3,h.w+8,h.h+6,mark.state,icon,label,detail)
+      }
+    }
+    for (const a of result.extras) {
+      const cue = this.study.cues.findLast(c=>atMs(c.start)<=a.ms)
+      const box = cue && lookup.findBeat(cue.beat)?.realBounds
+      if (!cue || !box) continue
+      const ratio = (a.ms-atMs(cue.start))/(atMs(cue.end)-atMs(cue.start))
+      badge(box.x+box.w*ratio,box.y+10,7,7,'extra','+','','Extra attack')
+    }
+    show('last-mark',latest)
   }
 
   draw(tick: number, cycle?: Span) {

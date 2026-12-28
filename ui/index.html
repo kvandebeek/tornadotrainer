@@ -31,6 +31,21 @@
       <input id="file" type="file" hidden accept=".gp,.gp3,.gp4,.gp5,.gpx,.gp7,.gp8,.musicxml,.xml,.mxl,.alphatex,.tex">
     </header>
     <div id="error" role="alert" hidden></div>
+    <details id="settings">
+      <summary>Practice settings <span id="scope"></span></summary>
+      <div class="options">
+        <label>First bar<select id="first"></select></label>
+        <label>Last bar<select id="last"></select></label>
+        <button id="apply">Set solo</button>
+        <label>A4 · Hz<input id="concert" type="number" min="400" max="480" step="0.1" value="440"></label>
+        <label>Offset · ms<input id="delay" type="number" min="-200" max="200" value="0"></label>
+        <label>On time · ±ms<input id="tolerance" type="number" min="0" max="80" value="20"></label>
+        <button id="calibrate">Calibrate</button>
+        <button id="accept" hidden>Accept</button>
+        <button id="cancel" hidden>Cancel</button>
+      </div>
+      <p class="sub" id="advice">Use a positive offset for late input. Timing marks use the on-time threshold for display only.</p>
+    </details>
     <div class="session">
       <div class="study">
         <svg id="art" viewBox="0 0 100 100" aria-hidden="true"></svg>
@@ -55,7 +70,7 @@
         <div class="logic-only"><div class="small">Heard · L</div><div class="value" id="heard">—</div></div>
         <div><div class="small">Bar · Beat</div><div id="position" class="value">—</div></div>
         <div>
-          <div class="small">Tempo</div>
+          <div class="small">Tempo <b id="percent"></b></div>
           <div class="value"><span id="tempo">—</span> <small>BPM</small></div>
         </div>
         <div class="browser-only">
@@ -90,6 +105,7 @@
         <div id="sheet">
           <div id="notation"></div>
           <div id="bands"></div>
+          <div id="marks"></div>
           <i id="cursor" hidden></i>
           <i id="focus-note" hidden></i>
         </div>
@@ -119,6 +135,34 @@
         <div id="detail"></div>
       </div>
     </section>
+    <div class="inspector">
+      <span id="judging">Ready</span><span id="last-mark"></span>
+      <span id="recent-notes"></span>
+    </div>
+    <div id="mastered" hidden></div>
+    <div class="feedback">
+      <section class="summary">
+        <div class="heading"><h2>Last pass</h2><span class="sub" id="pass-meta"></span></div>
+        <div class="counts" id="result">
+          <strong id="accuracy">—</strong>
+          <span class="count"><strong id="hit">—</strong>Hit</span>
+          <span class="count"><strong id="wrong">—</strong>Wrong</span>
+          <span class="count"><strong id="missed">—</strong>Missed</span>
+          <span class="count"><strong id="extras">—</strong>Extra</span>
+        </div>
+        <div class="sub" id="action"></div>
+      </section>
+      <section class="ladder">
+        <div class="heading"><h2>Tempo ladder</h2><span class="sub" id="streak"></span></div>
+        <div id="steps"></div>
+        <div class="next" id="goal"></div>
+      </section>
+    </div>
+    <details id="review">
+      <summary>Review <span id="best"></span></summary>
+      <div class="report"><div><h2>By bar</h2><div id="breakdown"></div></div>
+      <div><h2>Recent passes</h2><div id="recent"></div></div></div>
+    </details>
     <footer>
       <span class="browser-only">Select a note to jump · Space to play or pause</span>
       <span class="logic-only" id="alignment"></span>
