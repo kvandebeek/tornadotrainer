@@ -69,6 +69,21 @@ test('detected pitch uses concert A and clears on unavailable input', () => {
   expect(pitchReading()).toBe('—')
 })
 
+test('detected pitch names the nearest note with signed cents across the fretboard', () => {
+  const off = (cents: number, hz = 440) => hz * 2 ** (cents / 1200)
+  expect(pitchReading(off(-17))).toBe('A4  -17¢')
+  expect(pitchReading(off(-.3))).toBe('A4  0¢')
+  expect(pitchReading(off(49))).toBe('A4  +49¢')
+  expect(pitchReading(off(51))).toBe('A♯4  -49¢')
+  expect(pitchReading(185)).toBe('F♯3  0¢')
+  expect(pitchReading(246.9417)).toBe('B3  0¢')
+  expect(pitchReading(261.6256)).toBe('C4  0¢')
+  expect(pitchReading(1318.51)).toBe('E6  0¢')
+  expect(pitchReading(432, 432)).toBe('A4  0¢')
+  expect(pitchReading(440, 432)).toBe('A4  +32¢')
+  for (const invalid of [0, -440, NaN, Infinity]) expect(pitchReading(invalid)).toBe('—')
+})
+
 test('the original study opens from Guitar Pro 7 bytes', () => {
   const bytes = new exporter.Gp7Exporter().export(study.score, new Settings())
   const guitarPro = readScore(bytes, 'study.gp')

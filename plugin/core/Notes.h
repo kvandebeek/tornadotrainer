@@ -40,11 +40,35 @@ public:
             if (!std::isfinite(x)) x = 0;
             if (peak < gate && std::abs(x) >= gate) crossing = total;
             peak = std::max(peak, std::abs(x));
+            // A pick excites a short burst of high frequencies. Count sharp
+            // changes relative to the preceding string vibration, independent
+            // of input gain. A single level step can give up to three.
+            const float dx = x - previous, ddx = dx - slope;
+            const float edge = std::abs(ddx - curvature);
+            previous = x;
+            slope = dx;
+            curvature = ddx;
+            if (edge > threshold) ++edges;
+            largest = std::max(largest, edge);
             chunk[count++] = x;
             ++total;
             if (count < hop) continue;
             last = detector.push(chunk);
             analyse(emit);
+            // Keep the baseline for one more hop if a possible burst
+            // straddles the boundary. Do not mask its second half.
+            if (edges > 0 && edges < burst && !partial)
+                partial = true;
+            else
+            {
+                partial = false;
+                threshold = std::max({ gate * .2f, .06f * std::max(previousPeak, peak),
+                                       3.f * std::max(lastEdge, largest) });
+                lastEdge = largest;
+            }
+            largest = 0;
+            edges = 0;
+            olderPeak = previousPeak;
             previousPeak = peak;
             peak = 0;
             count = 0;
@@ -59,9 +83,14 @@ private:
             emit(NoteEvent { kind, id, sample, total, hz });
         };
         auto end = [&](uint64_t sample) {
-            if (open) send(Kind::off, sample, 0);
+            if (open)
+            {
+                for (const auto& frame : history)
+                    if (frame.hz && frame.time < sample) send(Kind::pitch, frame.time, frame.hz);
+                send(Kind::off, sample, 0);
+            }
             open = pending = false;
-            stable = 0;
+            history = {};
             prior = 0;
         };
         const double hz = last && last->confidence >= .90 ? last->hz : 0;
@@ -72,8 +101,12 @@ private:
         }
         else
         {
-            const bool repick = open && total >= onset + hop * 10
-                && peak > std::max(gate * 2, previousPeak * 2.4f);
+            const bool ready = open && total >= onset + hop * 9;
+            const bool rise = peak > std::max(gate * 2, previousPeak * 2.4f)
+                && (prior || peak > olderPeak * 2.4f);
+            // Unpitched double stops can beat and clip periodically.
+            // Require a previously voiced note for a burst alone.
+            const bool repick = ready && (rise || (prior && edges >= burst));
             if ((!open && !pending) || repick)
             {
                 const auto t = repick && previousPeak >= gate ? total - hop : crossing;
@@ -97,45 +130,55 @@ private:
             prior = quiet ? 0 : note;
             return;
         }
-        if (!open || quiet || !hz) return;
-
-        // A step between two plateaux is a legato attack. Continuous
-        // small differences (vibrato and glissandi) remain pitch updates.
-        if (stable && std::abs(note - candidate) < .24)
+        if (!open || quiet) return;
+        // A smooth pitch estimator can spread a one-semitone step over
+        // several hops. Look for two steady pitches on either side of the
+        // transition. For small steps also require a change in the envelope,
+        // so moving across frets in a slide stays one continuous gesture.
+        const auto start = history.front().note;
+        const auto mid = history[1];
+        const auto prev = history.back();
+        const bool settled = hz && std::abs(note - prev.note) < .13;
+        const bool step = start && std::abs(start - mid.note) < .15
+            && std::abs(note - start) > .70;
+        const float initial = std::max(history.front().peak, mid.peak);
+        const float final = std::max(peak, prev.peak);
+        const bool changed = final < initial * .96f || final > initial * 1.04f;
+        const bool jump = prev.note && prior && std::abs(prev.note - prior) >= .72;
+        if (settled && total >= onset + 10 * hop && (jump || (step && (changed || std::abs(note - start) > 3.5))))
         {
-            if (++stable >= 2)
-            {
-                const auto t = candidateTime;
-                end(t);
-                open = true;
-                onset = t;
-                ++id;
-                send(Kind::on, onset, hz);
-            }
+            const auto t = total - (jump ? 4 : 6) * hop;
+            end(t);
+            onset = t;
+            open = true;
+            ++id;
+            send(Kind::on, onset, hz);
         }
-        else
-        {
-            stable = 0;
-            if (prior && std::abs(note - prior) >= .72 && total >= onset + 10 * hop)
-            {
-                stable = 1;
-                candidate = note;
-                candidateTime = total - 3 * hop;
-            }
-        }
-        prior = note;
-        if (!stable) send(Kind::pitch, total - 2 * hop, hz);
+        // The legato decision can backdate an onset by six hops. Hold
+        // four pitch frames so no update crosses that new note boundary.
+        auto& due = history[history.size() - 4];
+        if (due.hz) send(Kind::pitch, due.time, due.hz);
+        due.hz = 0;
+        if (prev.note) prior = prev.note;
+        std::move(history.begin() + 1, history.end(), history.begin());
+        history.back() = {note, peak, total - 2 * hop, total >= onset + 2 * hop ? hz : 0};
     }
 
     PitchDetector detector;
     std::vector<float> chunk;
     std::optional<Pitch> last;
     static constexpr float gate = .00055f;
-    float peak = 0, previousPeak = 0;
-    uint64_t hop = 0, count = 0, total = 0, crossing = 0, onset = 0, id = 0, candidateTime = 0;
-    unsigned quiet = 0, stable = 0;
+    float peak = 0, previousPeak = 0, olderPeak = 0;
+    float previous = 0, slope = 0, curvature = 0, threshold = 0, largest = 0, lastEdge = 0;
+    static constexpr unsigned burst = 6;
+    unsigned edges = 0;
+    bool partial = false;
+    struct Frame { double note; float peak; uint64_t time; double hz; };
+    std::array<Frame, 8> history {};
+    uint64_t hop = 0, count = 0, total = 0, crossing = 0, onset = 0, id = 0;
+    unsigned quiet = 0;
     bool pending = false, open = false;
-    double prior = 0, candidate = 0;
+    double prior = 0;
 };
 
 template<class T, unsigned N>

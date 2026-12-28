@@ -71,3 +71,14 @@ ui/public/detector.wasm: plugin/DetectorApi.cpp plugin/core/Notes.h plugin/core/
 .PHONY: verify-browser
 verify-browser: wasm ui-build native-test
 	cd ui && TRAINER_FIXTURES="$(abspath $(BUILD_DIR))" node tests/browser.mjs
+
+.PHONY: stress sanitize
+stress:
+	mkdir -p "$(BUILD_DIR)"
+	$(CXX) -std=c++20 -O3 -pthread -Iplugin/core plugin/tests/Stress.cpp -o "$(BUILD_DIR)/stress"
+	"$(BUILD_DIR)/stress"
+
+sanitize:
+	mkdir -p "$(BUILD_DIR)"
+	$(CXX) -std=c++20 -O1 -g -pthread -Iplugin/core -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all plugin/tests/Stress.cpp -o "$(BUILD_DIR)/sanitize"
+	"$(BUILD_DIR)/sanitize"

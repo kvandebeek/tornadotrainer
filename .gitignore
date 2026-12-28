@@ -1,5 +1,6 @@
 # Local practice material, including comparison reports and reference versions
 /content/
+/pdf/
 /fixtures/takes/
 *.logicx
 *.gp

@@ -1,0 +1,22 @@
+# Verification log
+
+## 29 December 2026 · Shared detector and hosts
+
+At the start of this pass, three synthetic cases had 24 expected failures. All three are now ordinary required tests. The original ±20 ms attack window, half-semitone pitch window and 46 ms reporting limit are unchanged. The additional mixed run checks event order, note pairing and reporting delay with randomly sized blocks at 44.1, 48 and 96 kHz.
+
+- `make test` passed the native core and history suites, type checking, 42 UI tests and 10 tool tests. These include the local pitch stress cases and MusicXML regression.
+- `make install`, `make validate`, `make verify-audio` and `make verify-editor` passed. The installed component passed mono/stereo sample comparison and the independent editor harness exercised both instances, five reopenings, loop boundaries, score feedback and state recall.
+- The Chrome smoke run passed both complete synthetic exercise passes at 100% and 60%, plus input errors, calibration, persistence, cabinet and backing tests.
+
+### Detector timing
+
+`make stress` runs the core with 180 seconds of deterministic input at each of four rates, including non-finite samples, brief gaps, different pitches, 1–2048 frame blocks and resets between rates. A separate two-thread test verifies 1,000,000 ordered queue transfers through a 16-item capacity with deferred reads. The table shows one release run on this Mac. The ratio is time in the detector divided by audio duration. The timing sample covers only 128-frame callbacks, including callbacks without a new detector frame. Input generation is excluded.
+
+| Rate | All blocks | Elapsed / audio | 128-frame samples | p99 | Maximum | Time per block |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 44.1 kHz | 16,966 | 0.64% | 1,816 | 72 µs | 749 µs | 2,902 µs |
+| 48 kHz | 18,499 | 0.74% | 1,998 | 44 µs | 91 µs | 2,667 µs |
+| 96 kHz | 37,223 | 0.76% | 4,094 | 41 µs | 234 µs | 1,333 µs |
+| 192 kHz | 73,586 | 0.78% | 8,077 | 40 µs | 85 µs | 667 µs |
+
+`make sanitize` repeated the stress run with AddressSanitizer and UndefinedBehaviorSanitizer. Both checks passed. The instrumented run exceeded one callback budget at 192 kHz. Profiling a whole host, sustained live playback, physical latency and accuracy on independent dry guitar takes remain separate checks.
