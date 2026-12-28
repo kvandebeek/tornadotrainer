@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tornado Trainer — work progress</title>
+<style>
+  :root {
+    --bg: #fbfaf8; --fg: #1f1d1a; --muted: #6f6a62; --line: #e3dfd8; --card: #ffffff;
+    --todo: #b9b3a8; --doing: #c98a12; --done: #2f8f5b; --track: #ebe7e0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161514; --fg: #ece8e1; --muted: #9c968c; --line: #33302c; --card: #1e1d1b;
+      --todo: #5d5850; --doing: #e0a43a; --done: #4fb57f; --track: #2b2926;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 20px 64px; background: var(--bg); color: var(--fg);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 0; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .sub a { color: inherit; }
+  .bar { height: 10px; background: var(--track); border-radius: 5px; overflow: hidden; display: flex; }
+  .bar i { display: block; height: 100%; }
+  .bar .done { background: var(--done); }
+  .bar .doing { background: var(--doing); }
+  .total { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin-bottom: 20px; }
+  .total .num { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .total .num small { font-size: 15px; font-weight: 400; color: var(--muted); }
+  .total .bar { height: 14px; border-radius: 7px; margin-top: 10px; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 10px; color: var(--muted); font-size: 13px; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 12px; }
+  summary { padding: 14px 20px; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+  .count { color: var(--muted); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .scroll { overflow-x: auto; border-top: 1px solid var(--line); }
+  table { width: 100%; border-collapse: collapse; min-width: 520px; }
+  td { padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  td:first-child { padding-left: 20px; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); width: 1%; }
+  td.pts { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; width: 1%; }
+  td.st { padding-right: 20px; white-space: nowrap; width: 1%; }
+  tr.story td { font-weight: 600; background: color-mix(in srgb, var(--track) 45%, transparent); }
+  tr.story td:first-child { color: var(--fg); }
+  tr.packet td:nth-child(2) { padding-left: 24px; }
+  .todo { color: var(--todo); } .doing { color: var(--doing); } .done { color: var(--done); }
+  .st .dot.todo { background: var(--todo); } .st .dot.doing { background: var(--doing); } .st .dot.done { background: var(--done); }
+  .st span.label { color: var(--muted); font-weight: 400; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tornado Trainer — work progress</h1>
+  <p class="sub">Scope and details: <a href="workplan/README.md">workplan/README.md</a> · Last updated <span id="updated"></span></p>
+  <div id="app"></div>
+</main>
+
+<script>
+// HOW TO UPDATE
+// Change a packet's status below to "todo", "doing" or "done", and set UPDATED.
+// Story and epic status, points and bars are calculated from the packets.
+// IDs, titles and points must match the files in workplan/.
+
+const UPDATED = "2026-12-28";
+
+// Packet: [id, title, points, status]
+const PLAN = [
+  { id: "1", title: "A correct tablature of the solo", stories: [
+    { id: "US-01", title: "Source tabs from online are in the repo", packets: [
+      ["US-01.1", "Collect three or more independent transcriptions, with origin", 1, "todo"],
+      ["US-01.2", "Choose base file; check structure; start TAB-NOTES.md", 1, "todo"],
+    ]},
+    { id: "US-02", title: "The sources are compared with each other", packets: [
+      ["US-02.1", "tools/tab-diff: per-bar differences between tab files; test", 2, "todo"],
+      ["US-02.2", "Run on the sources; list disputed bars", 1, "todo"],
+    ]},
+    { id: "US-03", title: "The tab is checked by ear against the recording", packets: [
+      ["US-03.1", "Listening pass at half speed, disputed bars first; log differences", 2, "todo"],
+      ["US-03.2", "Apply corrections to the working tab", 1, "todo"],
+    ]},
+    { id: "US-04", title: "Fingering and technique match how Friedman plays it", packets: [
+      ["US-04.1", "Compare positions and technique with video and the sources", 2, "todo"],
+      ["US-04.2", "Final read-through; list uncertain bars; tag tab-v1", 1, "todo"],
+    ]},
+  ]},
+  { id: "2", title: "Foundation: a plugin in Logic that sees the transport", stories: [
+    { id: "US-05", title: "The repo builds and tests run", packets: [
+      ["US-05.1", "Repo layout, Makefile, CMake with pinned JUCE and Catch2", 1, "todo"],
+      ["US-05.2", "UI project (Vite, TypeScript, vitest); one passing test per side", 1, "todo"],
+    ]},
+    { id: "US-06", title: "The plugin sits on my guitar track and leaves my tone alone", packets: [
+      ["US-06.1", "Audio Unit effect target, pass-through, zero latency, install", 1, "todo"],
+      ["US-06.2", "auval target; manual tone check in Logic", 1, "todo"],
+    ]},
+    { id: "US-07", title: "Spike: a web UI inside the Logic plugin window", packets: [
+      ["US-07.1", "WebView editor serving the bundled UI; page visible in Logic", 2, "todo"],
+      ["US-07.2", "Message round trip via bridge; stability checks; record decision", 1, "todo"],
+    ]},
+    { id: "US-08", title: "I see Logic's transport in the plugin", packets: [
+      ["US-08.1", "Read host playhead in the audio callback, publish lock-free", 1, "todo"],
+      ["US-08.2", "Send transport to UI; show bar.beat, BPM, play state, cycle", 1, "todo"],
+      ["US-08.3", "Mock bridge: simulated transport in a browser", 1, "todo"],
+    ]},
+  ]},
+  { id: "3", title: "Tab display that follows Logic", stories: [
+    { id: "US-09", title: "I can load the tab file and see it as tablature", packets: [
+      ["US-09.1", "alphaTab rendering from bytes; fixture lick", 1, "todo"],
+      ["US-09.2", "Open-tab file chooser; bytes to UI; path in plugin state", 2, "todo"],
+    ]},
+    { id: "US-10", title: "I can pick the lead guitar track and the solo's bars", packets: [
+      ["US-10.1", "Track selector; E standard tuning check with warning", 1, "todo"],
+      ["US-10.2", "Solo bar range setting; render only that range", 1, "todo"],
+    ]},
+    { id: "US-11", title: "The tab follows Logic's playhead", packets: [
+      ["US-11.1", "Host position to tab tick, with bar offset; tests", 1, "todo"],
+      ["US-11.2", "Cursor driven by host position; smoothing; auto-scroll", 2, "todo"],
+    ]},
+    { id: "US-12", title: "I see the section I am looping", packets: [
+      ["US-12.1", "Highlight cycle range; clean cursor wrap", 1, "todo"],
+    ]},
+  ]},
+  { id: "4", title: "Logic session: play along at any tempo", stories: [
+    { id: "US-13", title: "A Logic project whose bars line up with the tab", packets: [
+      ["US-13.1", "tools/tab2midi script", 1, "todo"],
+      ["US-13.2", "Test: fixture converts with right tempo, meter, note count", 1, "todo"],
+      ["US-13.3", "docs/logic-setup.md; manual bar-alignment check", 1, "todo"],
+    ]},
+    { id: "US-14", title: "I can practise at any tempo and see it as a percentage", packets: [
+      ["US-14.1", "Original tempo map from tab; BPM and percentage in UI", 1, "todo"],
+      ["US-14.2", "Varispeed check; effective tempo if needed; tempo docs", 1, "todo"],
+    ]},
+    { id: "US-15", title: "I can play along with the original recording, slowed without changing pitch", packets: [
+      ["US-15.1", "Docs: import, align and tempo-follow the recording; manual check", 1, "todo"],
+      ["US-15.2", "Measure and record the recording's tuning offset", 1, "todo"],
+    ]},
+  ]},
+  { id: "5", title: "Hearing what you play", stories: [
+    { id: "US-16", title: "The plugin knows which pitch I am playing", packets: [
+      ["US-16.1", "Monophonic pitch detector in plugin/core", 2, "todo"],
+      ["US-16.2", "Tests: range, accuracy, octave errors, silence and noise", 1, "todo"],
+    ]},
+    { id: "US-17", title: "Every note I play becomes a note event", packets: [
+      ["US-17.1", "Note segmenter: pitch-change and re-attack onsets", 2, "todo"],
+      ["US-17.2", "Tests: picked, legato, repeated notes, fast run", 1, "todo"],
+    ]},
+    { id: "US-18", title: "My notes reach the UI with Logic's position", packets: [
+      ["US-18.1", "Stamp onsets in beats; lock-free queue; note events on bridge", 1, "todo"],
+      ["US-18.2", "\"Heard\" strip; reference pitch setting; mock replay", 1, "todo"],
+    ]},
+    { id: "US-19", title: "Timing is judged fairly despite audio latency", packets: [
+      ["US-19.1", "Latency offset setting applied to onsets", 1, "todo"],
+      ["US-19.2", "Calibration against the click; test for the median", 1, "todo"],
+    ]},
+    { id: "US-20", title: "Bends and vibrato are heard as what they are", packets: [
+      ["US-20.1", "Glide handling and vibrato tolerance in the segmenter", 1, "todo"],
+      ["US-20.2", "Tests: one- and two-semitone glides, vibrato", 1, "todo"],
+    ]},
+    { id: "US-21", title: "It works on my real guitar", packets: [
+      ["US-21.1", "tools/detect-wav; record three dry takes", 1, "todo"],
+      ["US-21.2", "Tune settings on the takes; record detector error rate", 1, "todo"],
+    ]},
+  ]},
+  { id: "6", title: "Played versus tab", stories: [
+    { id: "US-22", title: "The tool knows which notes the tab expects", packets: [
+      ["US-22.1", "Expected-note list from alphaTab's score model", 1, "todo"],
+      ["US-22.2", "Tests: count, pitches, ties, bend target, double stop", 1, "todo"],
+    ]},
+    { id: "US-23", title: "Each note I play is matched to the tab", packets: [
+      ["US-23.1", "Incremental matcher: hit, wrong, missed, extra, timing error", 2, "todo"],
+      ["US-23.2", "Tests: perfect, wrong, missed, extra, early/late, cycle reset", 1, "todo"],
+    ]},
+    { id: "US-24", title: "I see my playing on the tab as I play", packets: [
+      ["US-24.1", "Overlay on the tab: hit, wrong and missed colours", 2, "todo"],
+      ["US-24.2", "\"What I played\" label on wrong notes; marks for extras", 1, "todo"],
+    ]},
+    { id: "US-25", title: "I see whether I was early or late", packets: [
+      ["US-25.1", "Early/late tick with on-time threshold", 1, "todo"],
+    ]},
+    { id: "US-26", title: "My bends are judged on pitch", packets: [
+      ["US-26.1", "Bend and slide rules in the matcher; tests", 1, "todo"],
+      ["US-26.2", "Flat/sharp arrow on bend notes", 1, "todo"],
+    ]},
+    { id: "US-27", title: "Detector and matcher agree end to end", packets: [
+      ["US-27.1", "Plucked-string synth test helper", 1, "todo"],
+      ["US-27.2", "Test: fixture audio through detector; write golden events", 1, "todo"],
+      ["US-27.3", "Test: golden events through matcher; mutated copy", 1, "todo"],
+    ]},
+    { id: "US-28", title: "The tab is re-checked by the detector", packets: [
+      ["US-28.1", "Isolate the solo's lead guitar with Stem Splitter", 1, "todo"],
+      ["US-28.2", "tools/tab-check: per-bar report of tab versus stem; test", 1, "todo"],
+      ["US-28.3", "Resolve each flagged note by ear; tag tab-v2", 1, "todo"],
+    ]},
+  ]},
+  { id: "7", title: "Practising up to full speed", stories: [
+    { id: "US-29", title: "I get a result after every pass", packets: [
+      ["US-29.1", "Pass detection and result; tests", 1, "todo"],
+      ["US-29.2", "Summary panel with per-bar strip", 1, "todo"],
+    ]},
+    { id: "US-30", title: "My practice is remembered", packets: [
+      ["US-30.1", "Practice log file through the bridge; tests", 1, "todo"],
+      ["US-30.2", "History view per bar range", 1, "todo"],
+    ]},
+    { id: "US-31", title: "The tool tells me when to raise the tempo", packets: [
+      ["US-31.1", "Clean-pass and ladder rules; tests", 1, "todo"],
+      ["US-31.2", "Ladder display with next target", 1, "todo"],
+    ]},
+    { id: "US-32", title: "I know when I have reached the goal", packets: [
+      ["US-32.1", "Goal rule and \"Mastered\" banner; test", 1, "todo"],
+    ]},
+    { id: "US-33", title: "The tab is comfortable to read from playing distance", packets: [
+      ["US-33.1", "Resizable window and zoom, both remembered", 1, "todo"],
+    ]},
+  ]},
+  { id: "8", title: "Standalone in the browser, with amp, cabinet and microphones", stories: [
+    { id: "US-34", title: "I can open the trainer in a browser and load my tab", packets: [
+      ["US-34.1", "Browser bridge and make web; tab file stored in IndexedDB", 1, "todo"],
+      ["US-34.2", "Settings and practice log in browser storage; test", 1, "todo"],
+    ]},
+    { id: "US-35", title: "I can play, stop, loop and set the tempo in the page", packets: [
+      ["US-35.1", "alphaTab player as transport: play, stop, seek, synth backing", 2, "todo"],
+      ["US-35.2", "Tempo control, bar loop, count-in, metronome, lead mute", 1, "todo"],
+    ]},
+    { id: "US-36", title: "I hear my guitar through the browser", packets: [
+      ["US-36.1", "Guitar input: device picker, raw capture, low latency, meter", 1, "todo"],
+      ["US-36.2", "docs/browser-setup.md; manual latency check", 1, "todo"],
+    ]},
+    { id: "US-37", title: "The detector core runs as WebAssembly", packets: [
+      ["US-37.1", "Emscripten build of plugin/core with a C interface; make wasm", 2, "todo"],
+      ["US-37.2", "Test: WebAssembly output equals the golden events", 1, "todo"],
+    ]},
+    { id: "US-38", title: "My playing is judged in the browser", packets: [
+      ["US-38.1", "AudioWorklet detector on dry input; note events on bridge", 2, "todo"],
+      ["US-38.2", "Browser latency offset and calibration against the metronome", 1, "todo"],
+    ]},
+    { id: "US-39", title: "A simple guitar amp", packets: [
+      ["US-39.1", "Amp graph: gain, high-pass, oversampled drive, tone stack; curve test", 2, "todo"],
+      ["US-39.2", "Amp panel: six controls, smoothed, persisted", 1, "todo"],
+    ]},
+    { id: "US-40", title: "A speaker cabinet", packets: [
+      ["US-40.1", "Collect a 4x12 impulse response set with several mic captures", 1, "todo"],
+      ["US-40.2", "Convolver cabinet stage with bypass", 1, "todo"],
+    ]},
+    { id: "US-41", title: "A choice of microphones on the cabinet", packets: [
+      ["US-41.1", "Microphone selector with click-free switching", 1, "todo"],
+      ["US-41.2", "Second microphone and blend control", 1, "todo"],
+    ]},
+  ]},
+];
+
+const LABEL = { todo: "To do", doing: "In progress", done: "Done" };
+
+function sum(packets) {
+  const s = { todo: 0, doing: 0, done: 0, total: 0 };
+  for (const [, , pts, status] of packets) { s[status] += pts; s.total += pts; }
+  return s;
+}
+function statusOf(s) {
+  return s.done === s.total ? "done" : (s.done + s.doing > 0 ? "doing" : "todo");
+}
+function bar(s) {
+  return `<div class="bar"><i class="done" style="width:${100 * s.done / s.total}%"></i><i class="doing" style="width:${100 * s.doing / s.total}%"></i></div>`;
+}
+function badge(status) {
+  return `<span class="dot ${status}"></span><span class="label">${LABEL[status]}</span>`;
+}
+function esc(t) {
+  return t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+}
+
+const all = sum(PLAN.flatMap(e => e.stories.flatMap(s => s.packets)));
+const storiesDone = PLAN.flatMap(e => e.stories).filter(s => statusOf(sum(s.packets)) === "done").length;
+const storiesTotal = PLAN.flatMap(e => e.stories).length;
+
+let html = `<section class="total">
+  <div class="num">${Math.round(100 * all.done / all.total)}% <small>${all.done} of ${all.total} points done · ${storiesDone} of ${storiesTotal} stories</small></div>
+  ${bar(all)}
+  <div class="legend">
+    <span><span class="dot" style="background:var(--done)"></span>Done ${all.done}</span>
+    <span><span class="dot" style="background:var(--doing)"></span>In progress ${all.doing}</span>
+    <span><span class="dot" style="background:var(--todo)"></span>To do ${all.todo}</span>
+  </div>
+</section>`;
+
+for (const epic of PLAN) {
+  const es = sum(epic.stories.flatMap(s => s.packets));
+  const open = statusOf(es) === "doing" ? " open" : "";
+  html += `<details${open}><summary>
+    <div class="head"><h2>${epic.id}. ${esc(epic.title)}</h2><span class="count">${es.done} / ${es.total} pts</span></div>
+    ${bar(es)}
+  </summary><div class="scroll"><table>`;
+  for (const story of epic.stories) {
+    const ss = sum(story.packets);
+    html += `<tr class="story"><td>${story.id}</td><td>${esc(story.title)}</td><td class="pts">${ss.total} pts</td><td class="st">${badge(statusOf(ss))}</td></tr>`;
+    for (const [id, title, pts, status] of story.packets) {
+      html += `<tr class="packet"><td>${id}</td><td>${esc(title)}</td><td class="pts">${pts}</td><td class="st">${badge(status)}</td></tr>`;
+    }
+  }
+  html += `</table></div></details>`;
+}
+
+document.getElementById("app").innerHTML = html;
+document.getElementById("updated").textContent = UPDATED;
+</script>
+</body>
+</html>
