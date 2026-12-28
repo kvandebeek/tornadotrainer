@@ -2,6 +2,7 @@ import './screen.css'
 import '../../design/neck.js'
 import fixture from '../../fixtures/lick.alphatex?url'
 import { connect, nativeHost, PracticeClock, type Frame } from './bridge'
+import { BrowserAudio } from './browser'
 import { Session } from './session'
 import { calibration, type Entry } from './progress'
 import { el, show, panel } from './panel'
@@ -9,7 +10,7 @@ import { appendLocal, fingerprint, localLog, localPreferences, numberIn, savedTa
 import { barBeat } from './position'
 import { Notation } from './notation'
 import {
-  at, cycleTicks, fingerLabel, following, hostTick, marker, pitchName, pitchReading, readScore,
+  applyHints, hintKey, at, cycleTicks, fingerLabel, following, hostTick, marker, pitchName, pitchReading, readScore,
   selection, intersection, speedAt, referenceAt, selectTrack, ticks, type Cue, type Marker, type Span, type Study
 } from './score'
 
@@ -41,6 +42,7 @@ function drawNeck(cue?: Cue, next?: Cue) {
   const nextName = fingerLabel(upcoming)
   el('hand').querySelectorAll('g').forEach((g, i) => g.classList.toggle('chosen', finger?.[2] === i + 1))
   show('suggestion', name)
+  show('finger-source', cue?.hint?.source==='verified'?'Verified by you':cue?.hint?'Your suggestion':'Suggested finger')
   show('next-finger', !cue ? '—' : next ? 'Next ' + nextName : 'End of phrase')
   const note = cue?.beat.notes[0]
   const description = finger && note ? pitchName(note.realValue) + '  ·  String ' + (finger[0] + 1)
@@ -61,7 +63,9 @@ async function start() {
   const host = nativeHost()
   const response = await fetch(fixture)
   if (!response.ok) throw new Error('Missing practice exercise.')
-  const original = readScore(new Uint8Array(await response.arrayBuffer()), 'lick.alphatex')
+  const exercise = {bytes:new Uint8Array(await response.arrayBuffer()), name:'lick.alphatex'}
+  let source: {bytes:Uint8Array,name:string} = exercise
+  const original = readScore(exercise.bytes,exercise.name)
   let study = original
   let prefs: Preferences = {}
   let revision = 'exercise-01-v1'
@@ -81,6 +85,8 @@ async function start() {
       offset:numberIn(prefs.offsets?.[device],-200,200,0)}
   }
   let clock: PracticeClock | undefined
+  let audio: BrowserAudio | undefined
+  const when = () => audio?.time ?? now()
   let frame: Frame = { sequence: 0, change: 'sync', dropped: 0 }
   let offset = 0
   let tick = -1
@@ -97,7 +103,7 @@ async function start() {
   el('trainer').hidden = false
   el('startup').hidden = true
   const meter = Array.from({ length: 24 }, () => document.querySelector('.meter')!.appendChild(document.createElement('i')))
-  const notation = new Notation(target => clock?.seek(target, now()), error)
+  const notation = new Notation(target => clock?.seek(target, when()), error)
 
   function save() {
     if (blocked) return
@@ -118,7 +124,7 @@ async function start() {
     input('delay').value = String(setup().offset)
     input('concert').value = String(setup().concert)
     input('tolerance').value = String(numberIn(prefs.threshold,0,80,20))
-    show('judging', host ? session.status : 'Silent practice')
+    show('judging', host || audio?.active ? session.status : 'Silent practice')
     review()
   }
 
@@ -130,6 +136,7 @@ async function start() {
   }
 
   function resetCalibration() {
+    input('delay').value = String(setup().offset)
     clicks = proposal = undefined
     el('accept').hidden = el('cancel').hidden = true
     show('calibrate','Calibrate')
@@ -152,7 +159,12 @@ async function start() {
     }
     const measured = calibration(clicks,strikes)
     clicks = undefined
-    if (!measured) { show('advice','Missed or doubled a click. Retry when ready.'); return }
+    if (!measured) {
+      resetCalibration()
+      resetSession()
+      show('advice','Missed or doubled a click. Retry when ready.')
+      return
+    }
     proposal = measured.median
     input('delay').value = String(proposal)
     el('accept').hidden = false
@@ -166,23 +178,28 @@ async function start() {
     const range = cycleTicks(frame.cycle, downbeat, study.pickup)
     const changed = range?.join() !== cycle?.join()
     cycle = range
-    const inside = tick >= solo[0] && tick < solo[1]
+    const inside = frame.countUntil===undefined && tick >= solo[0] && tick < solo[1]
     const cue = inside ? at(study.cues, tick) : undefined
     const clip = range && intersection(solo,range)
     if (force || changed || first || cue !== previous) {
       notation.draw(inside ? tick : -1, clip)
       const next = cue && following(study, cue, cycle)
       drawNeck(cue, next && next.start >= solo[0] && next.start < solo[1] ? next : undefined)
+      const note = cue?.beat.notes[0]
+      select('hint').value = cue?.hint ? String(cue.hint.finger*(cue.hint.source==='verified'?1:-1)) : ''
+      el('suggest').hidden = !!note && note.leftHandFinger>=1 && note.leftHandFinger<=4
       previous = cue
       first = false
     }
+    select('hint').disabled=!!frame.playing || blocked || !cue || !marker(cue) ||
+      cue.beat.notes[0].isTieDestination || !cue.beat.notes[0].fret
     const ratio = speedAt(study.tempos,tick,frame.bpm)
     show('percent',ratio ? Number(ratio.toFixed(1))+'%' : '—')
     if (cueKey !== (intersection(solo,range) ?? solo).join()+'/'+referenceAt(study.tempos,tick)) review()
     show('position', barBeat(frame))
     show('tempo', frame.bpm ? String(Math.round(frame.bpm * 10) / 10) : '—')
     show('meter', frame.meter?.join('/') ?? '—')
-    show('sync', missing ? 'Idle · play or monitor' : frame.playing === undefined || ppq === undefined ? 'Position unavailable'
+    show('sync', frame.countUntil!==undefined ? 'Count in' : missing ? 'Idle · play or monitor' : frame.playing === undefined || ppq === undefined ? 'Position unavailable'
       : tick < solo[0] ? 'Lead-in' : tick >= solo[1] ? 'End of solo' : frame.playing ? 'Playing' : 'Stopped')
     el('sync').dataset.playing = String(frame.playing === true)
     show('cycle', frame.looping === false ? 'Cycle off' : frame.cycle ? frame.cycle.map(n =>
@@ -192,6 +209,13 @@ async function start() {
     button('align').disabled = ppq === undefined || frame.change === 'sync'
     if (!host) {
       const playing = !!frame.playing
+      const pct = clock ? clock.ratio*100 : undefined
+      select('ratio').value = pct && Math.abs(pct/5-Math.round(pct/5))<1e-8 ? String(Math.round(pct)) : ''
+      if (audio?.active) {
+        const db = frame.peak ? Math.round(20*Math.log10(frame.peak)) : -Infinity
+        show('web-reading',pitchReading(frame.frequency,setup().concert)+'   ·   '+(db<=-60?'−∞':db)+' dB')
+        el('web-reading').classList.toggle('clipped',db>=0)
+      }
       el('play').setAttribute('aria-label', playing ? 'Pause' : 'Play')
       el('play-icon').setAttribute('d', playing ? 'M6 5h4v14H6zM14 5h4v14h-4z' : 'M6 4v16l14-8z')
       if (!range) select('loop').value = '0'
@@ -204,6 +228,7 @@ async function start() {
   }
 
   function receive(next: Frame) {
+    audio?.frame(next)
     if (next.dropped > frame.dropped && next.change !== 'sync')
       error('Some host updates were missed. Resynchronised to the latest position.')
     if (host && next.rate) {
@@ -216,29 +241,44 @@ async function start() {
       }
     }
     if (clicks) calibrate(next)
+    if (frame.countUntil!==undefined && next.countUntil===undefined && next.playing && next.change==='none')
+      next.change='play'
     frame = next
     lastFrame = now()
     missing = false
     update()
-    if (!host || blocked) return
+    if ((!host && !audio?.active) || blocked) return
     for (const signal of next.notes ?? []) if (signal.kind==='on') {
       recent = [...recent.slice(-4),pitchReading(signal.hz,setup().concert).split(' ')[0]]
       show('recent-notes','Heard   '+recent.join('  ·  '))
     }
     if (clicks || proposal!==undefined) return
-    const exact = next.ppq === undefined ? -1 : (next.ppq-offset)*ticks + study.pickup
+    if (next.countUntil!==undefined) {
+      show('judging','Count in · '+Math.ceil(next.countUntil-(next.ppq??0)))
+      return
+    }
+    const exact = next.ppq === undefined ? -1 : host ? (next.ppq-offset)*ticks + study.pickup : next.ppq*ticks
     for (const entry of session.push(next,exact,cycle)) record(entry)
     show('judging',session.status)
     el('judging').dataset.live = String(session.status==='Listening')
     notation.mark(session.display,numberIn(prefs.threshold,0,80,20))
   }
 
+  function preparePlayback() {
+    if (!audio || !clock) return
+    clock.stop()
+    audio.backing.prepare(study,source.bytes,source.name,clock.ratio)
+  }
   function load(next: Study, reset = false) {
+    audio?.backing.stop()
     study = next
     const known = prefs.scores?.[revision]
     if (!reset && known && study.choices.includes(known.track) && known.track!==study.track)
       study = selectTrack(study.score,known.track)
+    if (!host && !audio?.active)
+      device=log.findLast(e=>e.revision===revision && e.track===study.track)?.device ?? 'Browser'
     offset = numberIn(known?.anchor,-1000000,1000000,0)
+    applyHints(study,revision,prefs.hints)
     const saved = known?.bars
     solo = [0,study.end]
     if (!reset && Array.isArray(saved)) {
@@ -291,8 +331,11 @@ async function start() {
     })
     loop.value = '1'
     clock = new PracticeClock(study, receive)
+    input('speed').min=String(Math.min(30,Math.floor(study.score.tempo*.25)))
+    input('speed').max=String(Math.max(300,Math.ceil(study.score.tempo*1.2)))
     input('speed').value = String(clock.bpm)
-    clock.loop(solo,now())
+    clock.loop(solo,when())
+    if (audio?.backing.selected) preparePlayback()
   }
 
   function restore(data: Preferences) {
@@ -306,8 +349,9 @@ async function start() {
   function openTab(tab: StoredTab, restoring = false) {
     try {
       const next = readScore(tab.bytes,tab.name)
-      const changed = blocked && prefs.revision!==tab.revision
+      const changed = blocked && prefs.revision!==tab.revision && !prefs.scores?.[tab.revision]
       blocked = false
+      source=tab
       revision = tab.revision
       load(next)
       if (changed) {
@@ -347,6 +391,17 @@ async function start() {
       }
     }, 250)
   } else {
+    audio = new BrowserAudio(ms=>clock?.pulse(ms),id=>{
+      clock?.stop()
+      if (id!=='Browser') device=id
+      resetCalibration()
+      resetSession()
+      el('trainer').dataset.live=String(!!audio?.active)
+      el('calibrate').hidden = !audio?.active
+      show('host-name',audio?.active?'Browser · Guitar input':'Browser · Silent practice')
+      recent=[]
+      show('recent-notes','')
+    })
     try { log = localLog(); restore(localPreferences()) } catch { restore({}); unsaved() }
     try {
       const tab = await savedTab()
@@ -354,7 +409,7 @@ async function start() {
       else if (blocked) error('Reopen the saved tab to resume practice.')
     } catch { unsaved() }
     const advance = (ms: number) => {
-      if (clock?.playing && ms - lastFrame >= 1000 / 60 - 1) clock.update(ms)
+      if (!audio?.active && clock?.playing && ms - lastFrame >= 1000 / 60 - 1) clock.update(ms)
       requestAnimationFrame(advance)
     }
     requestAnimationFrame(advance)
@@ -373,6 +428,7 @@ async function start() {
   document.ondragover = e=>e.preventDefault()
   document.ondrop = e=>{e.preventDefault(); void importFile(e.dataTransfer?.files[0])}
   el('reset').onclick = () => {
+    source=exercise
     revision='exercise-01-v1'
     blocked = false
     load(original)
@@ -382,6 +438,18 @@ async function start() {
   select('track').onchange = () => { load(selectTrack(study.score, Number(select('track').value)),true); save() }
   el('align').onclick = () => { if (frame.ppq !== undefined) offset = frame.ppq; resetSession(); save(); update(true) }
   el('unalign').onclick = () => { offset = 0; resetSession(); save(); update(true) }
+  select('hint').onchange=()=>{
+    if (!previous || select('hint').disabled) return
+    const key=hintKey(study,previous)
+    const value=Number(select('hint').value)
+    const hints={...prefs.hints?.[revision]}
+    if (value) hints[key]={finger:Math.abs(value),source:value>0?'verified':'suggested'}
+    else delete hints[key]
+    prefs.hints={...prefs.hints,[revision]:hints}
+    applyHints(study,revision,prefs.hints)
+    save()
+    update(true)
+  }
   el('apply').onclick = () => {
     if (blocked && study===original) return error('Locate the saved tab or choose Original study.')
     try {
@@ -407,9 +475,9 @@ async function start() {
     if (proposal===undefined && !clicks) applySettings()
   }
   el('calibrate').onclick = () => {
-    if (!host || !frame.playing || frame.elapsed===undefined || frame.ppq===undefined || !frame.bpm
-        || frame.looping || frame.meter?.[1]!==4 || frame.bpm>150)
-      return show('advice','Start Logic with its click on, cycle off and a steady 4/4 tempo of 60–150 BPM.')
+    if (!frame.playing || frame.elapsed===undefined || frame.ppq===undefined || !frame.bpm
+        || frame.looping || frame.meter?.[1]!==4 || frame.bpm>150 || frame.bpm<60 || (!host && !input('click').checked))
+      return show('advice','Start playback with the click on, loop off and a steady 4/4 tempo of 60–150 BPM.')
     const first = Math.ceil(frame.ppq)+4
     clicks = Array.from({length:8},(_,i)=>frame.elapsed!+(first+i-frame.ppq!)*60000/frame.bpm!)
     proposal = undefined
@@ -440,15 +508,26 @@ async function start() {
   }
   el('plus').onclick = () => { changeZoom(25); save() }
   el('minus').onclick = () => { changeZoom(-25); save() }
-  el('play').onclick = () => clock?.playing ? clock.stop() : clock?.play(now())
-  el('restart').onclick = () => clock?.seek(cycle?.[0] ?? 0, now())
+  el('play').onclick = () => clock?.playing ? clock.stop() : clock?.play(when(),audio?.countIn)
+  select('ratio').onchange = () => {
+    const bpm = (study.score.tempo||120)*Number(select('ratio').value)/100
+    if (!bpm) return
+    clock?.tempo(bpm,when(),true)
+    input('speed').value=String(bpm)
+    if(audio?.backing.selected) preparePlayback()
+  }
+  el('restart').onclick = () => clock?.seek(cycle?.[0] ?? 0, when())
   el('step').onclick = () => {
     const cue = at(study.cues, tick)
     clock?.stop()
-    clock?.seek((cue && following(study, cue, cycle)?.start) ?? cycle?.[0] ?? 0, now())
+    clock?.seek((cue && following(study, cue, cycle)?.start) ?? cycle?.[0] ?? 0, when())
   }
-  select('loop').onchange = () => clock?.loop(ranges[Number(select('loop').value)], now())
-  input('speed').oninput = () => clock?.tempo(input('speed').valueAsNumber, now())
+  select('loop').onchange = () => clock?.loop(ranges[Number(select('loop').value)], when())
+  input('speed').oninput = () => {
+    clock?.tempo(input('speed').valueAsNumber, when())
+    if(audio?.backing.selected) preparePlayback()
+  }
+  input('backing').onchange=input('mute-lead').onchange=preparePlayback
   if (!host) document.addEventListener('keydown', e => {
     if (e.code !== 'Space' || e.repeat || (e.target as Element).closest('button,input,select')) return
     e.preventDefault()

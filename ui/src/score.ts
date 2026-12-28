@@ -8,7 +8,12 @@ export interface Visit {
   end: number
   meter: Span
 }
+export interface ChoiceHint {
+  finger: number
+  source: 'verified' | 'suggested'
+}
 export interface Cue {
+  hint?: ChoiceHint
   start: number
   end: number
   visit: number
@@ -154,14 +159,37 @@ export function following(study: Study, cue: Cue, cycle?: Span) {
   return at(study.cues, tick)
 }
 
+export function hintKey(study:Study,cue:Cue) {
+  const n=cue.beat.notes[0]
+  return [study.track, cue.visit, cue.start, n?.string, n?.fret].join('/')
+}
+
+export function applyHints(study:Study, revision:string,
+                           saved:Record<string,Record<string,ChoiceHint>> | undefined) {
+  for (const cue of study.cues) {
+    const hint=saved?.[revision]?.[hintKey(study,cue)]
+    cue.hint=undefined
+    const n=cue.beat.notes[0]
+    if (cue.beat.notes.length!==1 || !n || n.isDead || n.fret<=0 || n.isTieDestination) continue
+    const supplied=n.leftHandFinger>=1 && n.leftHandFinger<=4
+    if (hint && Number.isInteger(hint.finger) && hint.finger>=1 && hint.finger<=4
+        && (hint.source==='verified' || (!supplied && hint.source==='suggested'))) cue.hint=hint
+  }
+  for (const cue of study.cues) {
+    const n=cue.beat.notes[0]
+    if (n?.isTieDestination && n.tieOrigin)
+      cue.hint=study.cues.findLast(c=>c.start<cue.start && c.beat.notes[0]===n.tieOrigin)?.hint
+  }
+}
+
 export type Marker = [string: number, fret: number, finger: number | '?']
 export function marker(cue?: Cue): Marker | undefined {
   // Avoid guessing which note to fret on a chord or which finger a transcription omitted.
   if (!cue || cue.beat.notes.length !== 1) return
   const n = cue.beat.notes[0]
   if (n.isDead || n.string < 1 || n.string > 6 || n.fret < 0 || n.fret > 24) return
-  const finger = n.isTieDestination && n.leftHandFinger < 1
-    ? n.tieOrigin?.leftHandFinger : n.leftHandFinger
+  const finger = cue.hint?.finger ?? (n.isTieDestination && n.leftHandFinger < 1
+    ? n.tieOrigin?.leftHandFinger : n.leftHandFinger)
   return [6 - n.string, n.fret, n.fret === 0 ? 0 : finger && finger >= 1 && finger <= 4 ? finger : '?']
 }
 

@@ -20,6 +20,7 @@ ui-build: deps
 	cp ui/node_modules/@fontsource-variable/inter/LICENSE ui/dist/assets/Inter-OFL.txt
 	cp ui/node_modules/@coderline/alphatab/dist/font/Bravura-OFL.txt ui/dist/assets/
 	cp ui/node_modules/@coderline/alphatab/LICENSE ui/dist/assets/alphaTab-LICENSE.txt
+	cp ui/node_modules/@coderline/alphatab/dist/soundfont/sonivox-LICENSE.txt ui/dist/assets/
 	mkdir -p "$(BUILD_DIR)"
 	cd ui/dist && cmake -E tar cf "$(abspath $(BUILD_DIR))/ui.zip" --format=zip index.html assets
 
@@ -27,13 +28,13 @@ web: deps wasm
 	pnpm --dir ui run dev
 
 native-test: configure
-	cmake --build "$(BUILD_DIR)" --config $(CONFIG) --parallel $(JOBS) --target core_tests history_tests
+	cmake --build "$(BUILD_DIR)" --config $(CONFIG) --parallel $(JOBS) --target core_tests history_tests detect_wav
 	ctest --test-dir "$(BUILD_DIR)" --build-config $(CONFIG) --output-on-failure
 
 test: native-test deps wasm
 	pnpm --dir ui exec tsc --noEmit
 	TRAINER_FIXTURES="$(abspath $(BUILD_DIR))" pnpm --dir ui run test
-	node --test tools/tab-diff.test.mjs
+	TRAINER_FIXTURES="$(abspath $(BUILD_DIR))" node --test tools/*.test.mjs
 
 install: build
 	codesign --force --sign - "$(PLUGIN)"
@@ -66,3 +67,7 @@ ui/public/detector.wasm: plugin/DetectorApi.cpp plugin/core/Notes.h plugin/core/
 	mkdir -p ui/public
 	em++ -std=c++20 -O3 -fno-exceptions -sSTANDALONE_WASM -sMALLOC=emmalloc --no-entry \
 		-sEXPORTED_FUNCTIONS=_prepare,_samples,_events,_process $< -o $@
+
+.PHONY: verify-browser
+verify-browser: wasm ui-build native-test
+	cd ui && TRAINER_FIXTURES="$(abspath $(BUILD_DIR))" node tests/browser.mjs

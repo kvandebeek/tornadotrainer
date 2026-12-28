@@ -1,0 +1,85 @@
+import type { Frame } from './bridge'
+import { Amp } from './amp'
+import workletUrl from './worklet.ts?worker&url'
+
+async function withTimeout(task:Promise<void>) {
+  let timer=0
+  try {
+    await Promise.race([task,new Promise<never>((_,reject)=>{
+      timer=window.setTimeout(()=>reject(Error('Audio worklet did not start in time.')),5000)
+    })])
+  } finally { clearTimeout(timer) }
+}
+
+export type Pulse = Pick<Frame,'elapsed'|'peak'|'frequency'|'notes'>
+export class Guitar {
+  context?: AudioContext
+  private stream?: MediaStream
+  private serial = 0
+  amp?: Amp
+  get active() { return !!this.amp }
+
+  close() {
+    ++this.serial
+    this.stream?.getTracks().forEach(t=>t.stop())
+    if (this.context) {
+      this.context.onstatechange = null
+      void this.context.close()
+    }
+    this.context = this.amp = this.stream = undefined
+  }
+
+  async open(id:string, channel:number, pulse:(data:Pulse)=>void, lost:(reason:string)=>void) {
+    this.close()
+    const token = this.serial
+    try {
+      const ctx = this.context = new AudioContext({latencyHint:'interactive'})
+      await ctx.resume()
+      if (token!==this.serial) return
+      const stream = await navigator.mediaDevices.getUserMedia({video:false,audio:{
+        deviceId:id ? {exact:id} : undefined,channelCount:{ideal:2},echoCancellation:false,
+        noiseSuppression:false,autoGainControl:false
+      }})
+      if(token!==this.serial) {stream.getTracks().forEach(t=>t.stop());return}
+      this.stream=stream
+      const track=stream.getAudioTracks()[0]
+      const settings=track.getSettings()
+      if (channel >= (settings.channelCount??1)) throw Error('This input has no right channel. Select left.')
+      const stop = (why:string)=>{if(token===this.serial){this.close();lost(why)}}
+      track.onended = ()=>stop('Input disconnected. Reconnect and start input again.')
+      ctx.onstatechange=()=>{if(ctx.state!=='running') stop('Audio suspended. Start input again.')}
+      const [module,,devices] = await Promise.all([
+        fetch(new URL('detector.wasm',document.baseURI)).then(async r=>{
+          if (!r.ok) throw Error('Run make wasm to enable guitar input.')
+          return WebAssembly.compile(await r.arrayBuffer())
+        }),withTimeout(ctx.audioWorklet.addModule(workletUrl)),navigator.mediaDevices.enumerateDevices()
+      ])
+      if (token!==this.serial) return
+      const node = new AudioWorkletNode(ctx,'guitar-input',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1]})
+      const splitter = ctx.createChannelSplitter(2)
+      ctx.createMediaStreamSource(stream).connect(splitter)
+      splitter.connect(node,channel)
+      this.amp = new Amp(ctx,node)
+      node.onprocessorerror=()=>stop('Input analysis stopped. Restart input to retry.')
+      node.port.onmessage=({data})=>{ if(token===this.serial && !data.ready) pulse(data) }
+      node.port.postMessage(module)
+      return {devices:devices.filter(d=>d.kind==='audioinput'),settings,ctx}
+    } catch (e) {
+      if(token!==this.serial) return
+      this.close()
+      throw e
+    }
+  }
+}
+
+export function click(ctx:AudioContext,ms:number) {
+  const start = Math.max(ctx.currentTime,ms/1000)
+  const tone = new OscillatorNode(ctx,{frequency:1000})
+  const level = new GainNode(ctx,{gain:0})
+  level.gain.setValueAtTime(.055,start)
+  level.gain.exponentialRampToValueAtTime(.0001,start+.022)
+  tone.connect(level).connect(ctx.destination)
+  tone.start(start)
+  tone.stop(start+.025)
+  return tone
+}

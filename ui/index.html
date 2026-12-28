@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
+  <link rel="icon" href="data:,">
   <title>Tornado Trainer</title>
   <script>
     window.addEventListener('error', event => {
@@ -37,6 +38,17 @@
         <label>First bar<select id="first"></select></label>
         <label>Last bar<select id="last"></select></label>
         <button id="apply">Set solo</button>
+        <label>Finger at cursor<select id="hint" disabled>
+          <option value="">From tab</option>
+          <optgroup label="Verified by you">
+            <option value="1">1 · Index</option><option value="2">2 · Middle</option>
+            <option value="3">3 · Ring</option><option value="4">4 · Little</option>
+          </optgroup>
+          <optgroup id="suggest" label="Your suggestion">
+            <option value="-1">1 · Index ?</option><option value="-2">2 · Middle ?</option>
+            <option value="-3">3 · Ring ?</option><option value="-4">4 · Little ?</option>
+          </optgroup>
+        </select></label>
         <label>A4 · Hz<input id="concert" type="number" min="400" max="480" step="0.1" value="440"></label>
         <label>Offset · ms<input id="delay" type="number" min="-200" max="200" value="0"></label>
         <label>On time · ±ms<input id="tolerance" type="number" min="0" max="80" value="20"></label>
@@ -45,6 +57,37 @@
         <button id="cancel" hidden>Cancel</button>
       </div>
       <p class="sub" id="advice">Use a positive offset for late input. Timing marks use the on-time threshold for display only.</p>
+    </details>
+    <details class="browser-only" id="audio">
+      <summary>Guitar &amp; sound <span id="audio-state">Input off · monitor muted</span></summary>
+      <div class="options">
+        <label>Device<select id="device"><option value="">Default input</option></select></label>
+        <label>Channel<select id="channel"><option value="0">Left / mono</option><option value="1">Right</option></select></label>
+        <button id="listen">Start input</button>
+        <label class="check"><input type="checkbox" id="monitor" disabled>Monitor</label>
+        <label class="check"><input type="checkbox" id="click">Click</label>
+        <label class="check"><input type="checkbox" id="count-in">4-beat count-in</label>
+        <label class="check"><input type="checkbox" id="backing">Play tab</label>
+        <label class="check"><input type="checkbox" id="mute-lead" checked>Mute lead</label>
+        <label>Speed<select id="ratio"></select></label>
+      </div>
+      <p class="sub" id="backing-state" role="status"></p>
+      <p class="sub" id="audio-note">Use headphones. Start with monitoring off and the interface level low.</p>
+      <div id="effects" hidden>
+        <div class="options" id="amp-controls">
+          <label class="check"><input type="checkbox" id="bypass" checked>Amp bypass</label>
+        </div>
+        <div class="options">
+          <label class="check"><input type="checkbox" id="cabinet">4×12 cabinet</label>
+          <label>Mic A<select id="micA"></select></label>
+          <label>Mic B<select id="micB"></select></label>
+          <label>Blend A → B<input id="blend" type="range" min="0" max="100" value="0"></label>
+          <label>Load capture for<select id="capture"></select></label>
+          <button id="ir-open">Open IR</button>
+          <input type="file" id="ir-file" hidden accept=".wav,.aif,.aiff">
+        </div>
+        <p id="cab-state" class="sub">Cabinet bypassed. Load a local impulse response for each microphone in the mix.</p>
+      </div>
     </details>
     <div class="session">
       <div class="study">
@@ -117,7 +160,7 @@
             <div class="neck-label" id="neck-label"></div>
           </div>
           <div id="hand" aria-label="Suggested fretting finger">
-            <span class="small">Suggested finger</span>
+            <span class="small" id="finger-source">Suggested finger</span>
             <svg viewBox="0 0 142 122" aria-hidden="true">
               <path class="palm" d="M56 119C52 105 27 99 19 83L5 61Q1 50 12 51C22 52 24 65 34 65L26 21C24 7 39 5 42 17L52 54 51 12C51 -1 68 -1 68 11L71 53 79 15C81 3 98 6 96 18L91 56 105 30C111 19 124 25 120 37L109 74Q106 90 96 101L93 119"/>
               <path class="crease" d="M34 65Q56 74 55 94M50 69Q68 59 92 66M52 80Q64 73 79 76M34 45l8-2m16-6h7m17 3 8 1m16 6 7 3"/>
@@ -136,6 +179,7 @@
       </div>
     </section>
     <div class="inspector">
+      <span class="browser-only" id="web-reading"></span>
       <span id="judging">Ready</span><span id="last-mark"></span>
       <span id="recent-notes"></span>
     </div>

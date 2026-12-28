@@ -6,6 +6,7 @@ export interface Choice {
   string: number
   fret: number
   finger?: number
+  evidence?: string
   points: number[]
 }
 export interface Target {
@@ -39,7 +40,8 @@ export function targets(study: Study, span: Span = [0, study.end]): Target[] {
       } else {
         option = {
           string: 7 - n.string, fret: n.fret, points: [],
-          finger: n.leftHandFinger >= 1 && n.leftHandFinger <= 4 ? n.leftHandFinger : undefined
+          finger: cue.hint?.finger ?? (n.leftHandFinger >= 1 && n.leftHandFinger <= 4 ? n.leftHandFinger : undefined),
+          evidence: cue.hint?.source ?? (n.leftHandFinger>=1 && n.leftHandFinger<=4 ? 'score' : undefined)
         }
         group.options.push(option)
       }

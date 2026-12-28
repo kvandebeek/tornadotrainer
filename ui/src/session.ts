@@ -29,6 +29,7 @@ export class Session {
   private playing?: Attempt
   private pending: Attempt[] = []
   private performance = new Performance()
+  private lastPass?: Snapshot
   private counter = 0
   private prefix = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)
   status = 'Ready · start at the first bar'
@@ -42,7 +43,7 @@ export class Session {
 
   cancel(reason: string) {
     this.status = reason
-    this.playing = this.display = this.prior = undefined
+    this.playing = this.display = this.prior = this.lastPass = undefined
     this.pending = []
     this.performance = new Performance()
   }
@@ -56,6 +57,7 @@ export class Session {
 
   private finish(a: Attempt): Entry | undefined {
     const snap = this.evaluate(a,Infinity)
+    this.lastPass=snap
     if (!this.playing) this.display = snap
     // Split each host segment at every reference change it straddles.
     let speed = Infinity
@@ -100,13 +102,13 @@ export class Session {
     if (current) {
       if (wrap || tick >= range[1] || !playing) {
         const end = timeline(current.map)(range[1])
-        if (ms + 2 >= end && (wrap || tick >= range[1] || !playing)) {
+        if (ms + 2 >= end) {
           current.end = end
           this.pending.push(current)
           this.status = 'Finishing pass…'
         } else {
-          this.status = 'Unscored · stopped before the end'
-          this.display = undefined
+          this.status = this.lastPass ? 'Loop stopped · showing last full pass' : 'Unscored · stopped before the end'
+          this.display = this.lastPass
         }
         this.playing = undefined
       } else if (current.map.at(-1)!.bpm !== bpm) current.map.push(here)

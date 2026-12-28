@@ -140,6 +140,11 @@ export class Notation {
       node.setAttribute('aria-label',detail)
       const glyph = node.appendChild(document.createElement('b'))
       glyph.textContent = icon
+      if (state!=='extra') {
+        const bottom = this.layer.clientHeight-y-30
+        glyph.style.top = bottom+'px'
+        node.style.setProperty('--reading',bottom+14+'px')
+      }
       if (label) node.appendChild(document.createElement('small')).textContent = label
       place(node,x,y,w,h)
       this.layer.appendChild(node)
@@ -159,7 +164,8 @@ export class Notation {
       const time = (signed>0?'+':'')+signed
       const hit = mark.state === 'hit'
       const wrong = mark.state === 'wrong'
-      const label = hit ? time : wrong ? mark.failure ?? note : ''
+      const label = hit ? time : wrong ? mark.failure==='flat' ? '♭' : mark.failure==='sharp' ? '♯'
+        : mark.failure ? '…' : note : ''
       const icon = hit ? '✓'+timing(mark.error!,threshold) : wrong ? '×' : '–'
       const detail = 'Bar '+mark.target.bar+' · '+(hit ? 'Hit '+time+' ms' : wrong ?
         mark.failure ?? 'Heard '+note+(fret === undefined ? '' : ' · Possible fret '+fret) : 'Missed')

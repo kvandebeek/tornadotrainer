@@ -103,7 +103,9 @@ summary span { color: var(--muted); font-weight: 430; margin-left: 10px }
   font:600 11px/1 var(--mono); white-space:nowrap; cursor:help; z-index:2 }
 #marks b { position:absolute; bottom:100%; padding:1px 3px; background:var(--paper); border-radius:3px;
   pointer-events:auto; font-size:12px }
-#marks small { position:absolute; top:100%; font-size:10px; background:var(--paper); pointer-events:auto }
+#marks small { position:absolute; top:var(--reading); font-size:10px; background:var(--paper); pointer-events:auto }
+#marks > span:not(.extra) b { bottom:auto }
+[data-host=logic] #sheet, [data-live=true] #sheet { padding-bottom:26px }
 #marks .extra { background:transparent; border:0 }
 #marks .extra b { color:var(--orange); font-size:16px }
 #sheet { width:max-content; min-width:100% }
@@ -123,3 +125,11 @@ summary span { color: var(--muted); font-weight: 430; margin-left: 10px }
   .inspector { font-size:12px }
   #recent-notes { margin-left:0 }
 }
+.options .check { display:flex; gap:7px; align-items:center; min-height:32px }
+.options input[type=checkbox] { accent-color:var(--orange); min-height:0; margin:0; padding:0 }
+.options input[type=range] { width:110px; accent-color:var(--orange); padding:0 }
+#device { max-width:min(310px,78vw) }
+#effects .options { padding:10px 0; border-top:1px solid var(--edge) }
+#web-reading { color:var(--green) }
+#web-reading.clipped { color:var(--coral) }
+#web-reading:empty { display:none }

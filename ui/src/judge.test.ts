@@ -89,3 +89,24 @@ test('timing display threshold and inferred physical fret do not change scoring'
   expect([44,45,69,70].map(p=>possibleFret(study.cues[0],p))).toEqual([undefined,0,24,undefined])
   expect(possibleFret(undefined,60)).toBeUndefined()
 })
+
+import { applyHints, hintKey, marker } from './score'
+
+test('finger evidence is specific to revision and visit, and cannot change credit', () => {
+  const s=read(String.raw`\ro \rc 2 :4 5.3{lf 2} 7.3 -.3 0.1`)
+  const [picked,unknown,tie,open,repeat]=s.cues
+  const hints={old:{
+    [hintKey(s,picked)]:{finger:4,source:'verified' as const},
+    [hintKey(s,unknown)]:{finger:3,source:'suggested' as const},
+    [hintKey(s,repeat)]:{finger:2,source:'suggested' as const}
+  }}
+  const events=[attack(1,0,60),attack(2,960,62)]
+  const before=hits(targets(s),events)
+  applyHints(s,'old',hints)
+  expect([picked,unknown,tie,open,repeat].map(c=>marker(c)?.[2])).toEqual([4,3,3,0,1])
+  expect(targets(s)[0].options[0]).toMatchObject({finger:4,evidence:'verified'})
+  expect(hits(targets(s),events)).toEqual(before)
+  applyHints(s,'new',hints)
+  expect(marker(picked)?.[2]).toBe(1)
+  expect(marker(unknown)?.[2]).toBe('?')
+})

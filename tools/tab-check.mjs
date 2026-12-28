@@ -20,7 +20,7 @@ try {
   }
   const time = timeline(segments)
   const p = new Performance()
-  const child = spawn(join(import.meta.dirname,'detect-wav'),[wav],{stdio:['ignore','pipe','inherit']})
+  const child = spawn(process.env.TRAINER_FIXTURES ? join(process.env.TRAINER_FIXTURES,'detect_wav') : join(import.meta.dirname,'detect-wav'),[wav],{stdio:['ignore','pipe','inherit']})
   const done = new Promise((resolve,reject)=>{child.on('close',resolve); child.on('error',reject)})
   for await (const line of createInterface({input:child.stdout})) p.add(JSON.parse(line),0,+hz)
   if ((await done)!==0) throw Error('Detector did not finish.')

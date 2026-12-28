@@ -5,6 +5,20 @@
 3. In Logic, choose **Audio FX → Audio Units → KVDB Audio → Tornado Trainer** on a mono or stereo guitar channel, above the amp sim. Enable input monitoring on that track. Keep Logic in charge of tempo, playback and cycle.
 4. To remove the development copy, close the host and move just `Tornado Trainer.component` out of the user Components folder.
 
+## From an empty project
+
+1. Choose a local score with a guitar part. Run `tools/tab2midi fixtures/lick.alphatex` to try the exercise or substitute your own score path. The file appears under `content/`. Keep the Logic project and recordings there too.
+2. Open the MIDI file as a new project or import it with its tempo and meter information into an empty project. Assign Logic instruments to the supplied drums, bass and rhythm tracks. Keep the lead as a guide or mute it. For a lead-only score, practise with the click.
+3. Add a mono audio track for your dry guitar. Use a small I/O buffer that plays reliably on your setup. Start with 64 or 128 samples as a trial. Place Tornado Trainer first, then your pedals and amp. Use the same score and track in the AU. Align the first full downbeat, taking any pickup into account.
+4. Check the first downbeat, every repeat or meter change and the last bar against the tab cursor. Choose an inclusive range in **Practice settings**. Logic’s cycle temporarily narrows the scoring region. Start at its beginning or in the lead-in. See [scoring and calibration](practice.md).
+5. For a single-tempo project, change the project BPM. For a tempo map, try Varispeed in Speed Only mode. The AU compares the tempo reported by Logic to the local reference at the cursor. Varispeed has not been timed on this build. Before relying on its speed credit, check that a ten-second section takes about 14.29 seconds at −30% and that the display reads 70% through each tempo change. Use project tempo for scored work until confirmed.
+
+## Using your own recording
+
+Import a supplied recording on a separate track. Keep an untouched copy. Align the same first full downbeat and place markers at the solo boundaries. Check the transient positions against MIDI at the start, middle and end. Use Flex & Follow with a checked tempo map or Speed Only for the complete project. Check at 70% and 100% before relying on an isolated stem for comparison.
+
+Measure a stable pitch in Logic’s tuner. For an offset of `c` cents, enter `440 × 2^(c/1200)` Hz in **Practice settings**. Keep the measured offset, file revision, track, first downbeat and alignment observations in local `content/TAB-NOTES.md`. These listening, tuning and session-alignment checks require the supplied material and remain open.
+
 ## Checks on this Mac
 
 The registered effect passed Apple’s AU validator. The separate AudioToolbox harness opened it without an editor, sent an impulse and an independent second channel at 48 kHz, and checked every output sample at sizes 1, 32, 63, 128, 256, 511 and 1024. Both mono and stereo were bit-identical with zero reported latency. Neither test requires a microphone or a connected guitar.
@@ -21,12 +35,12 @@ The selected interface was unavailable. The monitored dry guitar and bypass list
 
 The default original exercise starts at the host's quarter-note position zero. Use **Set first downbeat here** at the first full bar to move it. A pickup precedes the anchor. Cycle bounds and the anchor are in quarter notes (QN). An approximate bar number has an ≈ prefix when the host omits the bar count or downbeat. A dash means information is unavailable. Before and after the score there is no active fret. When Logic suspends the channel, the display switches to **Idle**. Start playback or enable monitoring to refresh it.
 
-**Open tab** reads a local Guitar Pro, MusicXML or alphaTex file for the current editor session. Choose a six-string guitar track with string and fret information in its first voice. The cursor follows the first voice. The hand shows the supplied fretting finger for a single note. Missing guidance reads **Unknown**. Chords stay visible in the score without a single-finger recommendation. File, alignment and zoom are temporary in this build.
+**Open tab** reads a local Guitar Pro, MusicXML or alphaTex file. The project saves the approved path and revision. Reopen a moved file with **Open tab**. An identical copy retains its history. Confirm the track and range if its contents changed. Choose a six-string guitar track with string and fret information in its first voice. The cursor follows the first voice. The hand shows the supplied fretting finger for a single note. Missing guidance reads **Unknown**. Chords stay visible in the score without a single-finger recommendation. The project remembers the alignment, selected range, zoom, editor size and finger choices. Use **Original study** to return to the exercise.
 
 For an independent editor check in a logged-in desktop session, run `make verify-editor` after installing. This opens two test windows with simulated host callbacks and compares the embedded WebKit results after reopening the first editor five times. It writes a screenshot to `build/editor.png`. No Logic project or audio interface is involved.
 
 ## Input and pitch
 
-**Input** shows the peak across channels in the latest processed block. **Heard · L** shows the detected note and cents from A4 = 440 Hz. The detector listens to the mono input or the left channel of a stereo track. Put the dry guitar there, before distortion, harmony or the amp sim. This is a live monophonic reading. It does not identify a physical string, fret or finger, distinguish attacks or award a score.
+**Input** shows the peak across channels in the latest processed block. **Heard · L** shows the detected note and cents from A4 = 440 Hz. The detector listens to the mono input or the left channel of a stereo track. Put the dry guitar there, before distortion, harmony or the amp sim. The monophonic detector also reports attacks, estimates pitch changes and scores complete passes. It cannot identify a physical string, fret or finger.
 
 The YIN detector uses roughly 27 ms of history and a 5 ms hop. It averages small groups of samples at higher input rates. A frame below −80 dBFS RMS or without a reliable period clears the reading. Tests cover each of 49 semitones from E2 through E6 at 44.1, 48 and 96 kHz with clean, harmonic-rich and weak-fundamental inputs, plus silence, seeded noise and reinitialization. The installed AU editor test feeds 440 and 110 Hz through independent instances. Tests with the actual dry guitar, bends and ringing strings remain open.

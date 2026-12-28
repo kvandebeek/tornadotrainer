@@ -1,5 +1,5 @@
 import type { Entry } from './progress.ts'
-import type { Span } from './score.ts'
+import type { Span, ChoiceHint } from './score.ts'
 
 export interface Preferences {
   revision?: string
@@ -8,6 +8,7 @@ export interface Preferences {
   threshold?: number
   neck?: boolean
   offsets?: Record<string,number>
+  hints?: Record<string,Record<string,ChoiceHint>>
   scores?: Record<string,{ track:number, bars:Span, anchor:number }>
 }
 export interface StoredTab { bytes: Uint8Array, name: string, revision: string }

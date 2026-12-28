@@ -59,6 +59,7 @@
 <main>
   <h1>Tornado Trainer — work progress</h1>
   <p class="sub"><a href="workplan/README.md">Workplan</a> · <a href="workplan/related-projects.md">Related projects</a> · Last updated <span id="updated"></span></p>
+  <p class="sub"><a href="docs/practice.md">How scoring works</a> · <a href="docs/logic-setup.md">Logic setup</a> · <a href="docs/browser-setup.md">Browser setup</a> · <a href="docs/pass.png">Example pass</a></p>
   <div id="app"></div>
 </main>
 
@@ -86,7 +87,7 @@ const PLAN = [
       ["US-03.2", "Apply supported corrections locally and replay them", 1, "todo"],
     ]},
     { id: "US-04", title: "I can see which fingerings and techniques are verified", packets: [
-      ["US-04.1", "Check technique and record suggested fingers with supporting evidence", 2, "todo"],
+      ["US-04.1", "Check technique and record suggested fingers with supporting evidence", 2, "doing"],
       ["US-04.2", "Review open questions and save the local tab-v1 snapshot", 1, "todo"],
     ]},
   ]},
@@ -130,15 +131,15 @@ const PLAN = [
     { id: "US-13", title: "A Logic project whose bars line up with the tab", packets: [
       ["US-13.1", "tools/tab2midi script", 1, "done"],
       ["US-13.2", "Verify exported tracks, meter, tempo and repeated bars", 1, "done"],
-      ["US-13.3", "docs/logic-setup.md; manual bar-alignment check", 1, "todo"],
+      ["US-13.3", "docs/logic-setup.md; manual bar-alignment check", 1, "doing"],
     ]},
     { id: "US-14", title: "I can practise at any tempo and see it as a percentage", packets: [
       ["US-14.1", "Original tempo map from tab; BPM and percentage in UI", 1, "done"],
-      ["US-14.2", "Verify Varispeed against elapsed time and document the result", 1, "todo"],
+      ["US-14.2", "Verify Varispeed against elapsed time and document the result", 1, "doing"],
     ]},
     { id: "US-15", title: "I can play along with the original recording, slowed without changing pitch", packets: [
-      ["US-15.1", "Docs: import, align and tempo-follow the recording; manual check", 1, "todo"],
-      ["US-15.2", "Measure and record the tuning offset locally", 1, "todo"],
+      ["US-15.1", "Docs: import, align and tempo-follow the recording; manual check", 1, "doing"],
+      ["US-15.2", "Measure and record the tuning offset locally", 1, "doing"],
     ]},
   ]},
   { id: "5", title: "Hearing what you play", stories: [
@@ -156,7 +157,7 @@ const PLAN = [
     ]},
     { id: "US-19", title: "Timing is judged fairly despite audio latency", packets: [
       ["US-19.1", "Apply one signed offset per host and audio setup", 1, "doing"],
-      ["US-19.2", "Calibrate against eight clicks and test retries and outliers", 1, "doing"],
+      ["US-19.2", "Calibrate against eight clicks and test retries and outliers", 1, "done"],
     ]},
     { id: "US-20", title: "Bends and vibrato are heard as what they are", packets: [
       ["US-20.1", "Track glide and release under one attack ID", 1, "done"],
@@ -169,7 +170,7 @@ const PLAN = [
   ]},
   { id: "6", title: "Played versus tab", stories: [
     { id: "US-22", title: "The tool knows which notes the tab expects", packets: [
-      ["US-22.1", "Extract targets and attach the local fingering guidance", 1, "doing"],
+      ["US-22.1", "Extract targets and attach the local fingering guidance", 1, "done"],
       ["US-22.2", "Test repeats, ties, bends, timing-only notes and double stops", 1, "done"],
     ]},
     { id: "US-23", title: "Each note I play is matched to the tab", packets: [
@@ -177,7 +178,7 @@ const PLAN = [
       ["US-23.2", "Test competing attacks, exact boundaries, seeks and delayed wraps", 1, "done"],
     ]},
     { id: "US-24", title: "I see my playing on the tab as I play", packets: [
-      ["US-24.1", "Overlay on the tab: hit, wrong and missed colours", 2, "doing"],
+      ["US-24.1", "Overlay on the tab: hit, wrong and missed colours", 2, "done"],
       ["US-24.2", "Show detected pitches, suggested frets and extras", 1, "done"],
     ]},
     { id: "US-25", title: "I see whether I was early or late", packets: [
@@ -216,41 +217,41 @@ const PLAN = [
     ]},
     { id: "US-33", title: "I can read the tab and see which finger to use", packets: [
       ["US-33.1", "Resizable window and zoom, both remembered", 1, "done"],
-      ["US-33.2", "Show current and next finger positions on the neck and hand", 2, "doing"],
+      ["US-33.2", "Show current and next finger positions on the neck and hand", 2, "done"],
     ]},
   ]},
   { id: "8", title: "Standalone in the browser, with amp, cabinet and microphones", stories: [
     { id: "US-34", title: "I can open the trainer in a browser and load my tab", packets: [
-      ["US-34.1", "Browser bridge and make web; tab file stored in IndexedDB", 1, "doing"],
-      ["US-34.2", "Test settings, history and storage failures in the browser", 1, "doing"],
+      ["US-34.1", "Browser bridge and make web; tab file stored in IndexedDB", 1, "done"],
+      ["US-34.2", "Test settings, history and storage failures in the browser", 1, "done"],
     ]},
     { id: "US-35", title: "I can play, stop, loop and set the tempo in the page", packets: [
-      ["US-35.1", "Load local synth resources and publish the player timeline", 2, "todo"],
-      ["US-35.2", "Tempo control, bar loop, count-in, metronome, lead mute", 1, "todo"],
+      ["US-35.1", "Load local synth resources and publish the player timeline", 2, "done"],
+      ["US-35.2", "Tempo control, bar loop, count-in, metronome, lead mute", 1, "done"],
     ]},
     { id: "US-36", title: "I hear my guitar through the browser", packets: [
-      ["US-36.1", "Check raw input, metering, monitoring and device recovery", 1, "todo"],
-      ["US-36.2", "docs/browser-setup.md; manual latency check", 1, "todo"],
+      ["US-36.1", "Check raw input, metering, monitoring and device recovery", 1, "done"],
+      ["US-36.2", "docs/browser-setup.md; manual latency check", 1, "doing"],
     ]},
     { id: "US-37", title: "The detector core runs as WebAssembly", packets: [
       ["US-37.1", "Emscripten build of plugin/core with a C interface; make wasm", 2, "done"],
       ["US-37.2", "Compare WebAssembly and native results on identical samples", 1, "done"],
     ]},
     { id: "US-38", title: "My playing is judged in the browser", packets: [
-      ["US-38.1", "Map dry input frames to player position across seeks and wraps", 2, "todo"],
-      ["US-38.2", "Calibrate browser timing once per audio setup", 1, "todo"],
+      ["US-38.1", "Map dry input frames to player position across seeks and wraps", 2, "done"],
+      ["US-38.2", "Calibrate browser timing once per audio setup", 1, "done"],
     ]},
     { id: "US-39", title: "A simple guitar amp", packets: [
-      ["US-39.1", "Amp graph: gain, high-pass, oversampled drive, tone stack; curve test", 2, "todo"],
-      ["US-39.2", "Amp panel: six controls, smoothed, persisted", 1, "todo"],
+      ["US-39.1", "Amp graph: gain, high-pass, oversampled drive, tone stack; curve test", 2, "done"],
+      ["US-39.2", "Amp panel: six controls, smoothed, persisted", 1, "doing"],
     ]},
     { id: "US-40", title: "A speaker cabinet", packets: [
-      ["US-40.1", "Validate a local cabinet capture set and document import", 1, "todo"],
-      ["US-40.2", "Check convolution, bypass and failed impulse loading", 1, "todo"],
+      ["US-40.1", "Validate a local cabinet capture set and document import", 1, "doing"],
+      ["US-40.2", "Check convolution, bypass and failed impulse loading", 1, "done"],
     ]},
     { id: "US-41", title: "A choice of microphones on the cabinet", packets: [
-      ["US-41.1", "Microphone selector with click-free switching", 1, "todo"],
-      ["US-41.2", "Check blend endpoints and rapid microphone changes", 1, "todo"],
+      ["US-41.1", "Microphone selector with click-free switching", 1, "doing"],
+      ["US-41.2", "Check blend endpoints and rapid microphone changes", 1, "doing"],
     ]},
   ]},
 ];
@@ -287,6 +288,7 @@ let html = `<section class="total">
     <span><span class="dot" style="background:var(--doing)"></span>In progress ${all.doing}</span>
     <span><span class="dot" style="background:var(--todo)"></span>To do ${all.todo}</span>
   </div>
+  <p class="sub">Both detectors matched 30 of 30 targets on the original synthetic exercise at 60% and 100% speed. The installed AU also passed a partial performance check. Real guitar takes, private reference material, cabinet listening tests and remaining Logic checks are open.</p>
 </section>`;
 
 for (const epic of PLAN) {

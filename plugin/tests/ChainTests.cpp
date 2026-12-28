@@ -41,9 +41,10 @@ void pluck(std::vector<float>& audio, int n, int pitch, int middle = 0, bool rel
 
 void render(const std::string& path, const std::vector<float>& audio)
 {
-    std::ofstream raw(path+".f32",std::ios::binary);
+    const auto output = TRAINER_OUTPUT_DIR + path;
+    std::ofstream raw(output+".f32",std::ios::binary);
     raw.write(reinterpret_cast<const char*>(audio.data()), std::streamsize(audio.size()*sizeof(float)));
-    std::ofstream out(path+".jsonl");
+    std::ofstream out(output+".jsonl");
     out << std::setprecision(14);
     tornado::Notes notes;
     notes.prepare(rate);

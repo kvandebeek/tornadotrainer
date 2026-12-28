@@ -1,4 +1,4 @@
-import { at, ticks, type Span, type Study } from './score'
+import { at, referenceAt, ticks, type Span, type Study } from './score'
 import type { Signal } from './judge'
 import type { Position } from './position'
 
@@ -13,6 +13,7 @@ export interface Frame extends Position {
   buffer?: number
   lost?: number
   notes?: Signal[]
+  countUntil?: number
 }
 type Receiver = (frame: Frame) => void
 interface Backend {
@@ -43,40 +44,53 @@ export class PracticeClock {
   private sequence = 0
   private last = 0
   private tick = 0
+  private counting?: number
+  ratio = .75
   private cycle?: Span
   playing = false
   bpm: number
 
   constructor(private study: Study, private receive: Receiver) {
     this.bpm = Math.max(30, Math.min(300, Math.round((study.score.tempo || 120) * 0.75)))
+    this.ratio = this.bpm/(study.score.tempo || 120)
     this.cycle = [0, study.end]
   }
 
-  private send(change: Change) {
+  private send(change: Change, elapsed?:number) {
     const base = { sequence: ++this.sequence, change, dropped: 0 }
     if (change === 'unavailable') return this.receive(base)
     const bar = at(this.study.bars, this.tick)
+    this.bpm=this.ratio*(referenceAt(this.study.tempos,this.counting??this.tick) ?? (this.study.score.tempo||120))
     this.receive({
-      ...base, ppq: this.tick / ticks, playing: this.playing, bpm: this.bpm,
+      ...base, elapsed, countUntil:this.counting===undefined?undefined:this.counting/ticks, ppq: this.tick / ticks, playing: this.playing, bpm: this.bpm,
       barStart: bar && bar.start / ticks, barIndex: bar?.index, meter: bar?.meter,
       looping: !!this.cycle, cycle: this.cycle && [this.cycle[0] / ticks, this.cycle[1] / ticks]
     })
   }
 
   sync() { this.send('sync') }
+  pulse(now: number) { if (this.playing) this.update(now); else this.send('none') }
   unavailable() { this.playing = false; this.send('unavailable') }
 
-  play(now: number) {
+  play(now: number, count = 0) {
     if (this.tick >= this.study.end) this.tick = this.cycle?.[0] ?? 0
+    this.counting = count ? this.tick : undefined
+    this.tick -= count*ticks
     this.last = now
     this.playing = true
     this.send('play')
   }
 
-  stop() { this.playing = false; this.send('stop') }
+  stop() {
+    this.playing = false
+    this.tick=this.counting??this.tick
+    this.counting=undefined
+    this.send('stop')
+  }
 
   seek(tick: number, now: number) {
     this.last = now
+    this.counting=undefined
     this.tick = Math.max(0, Math.min(tick, this.study.end - 1))
     if (this.cycle && (this.tick < this.cycle[0] || this.tick >= this.cycle[1])) this.cycle = undefined
     this.send('seek')
@@ -90,20 +104,37 @@ export class PracticeClock {
     else this.sync()
   }
 
-  tempo(bpm: number, now: number) {
-    if (!Number.isFinite(bpm) || bpm < 30 || bpm > 300) return
+  tempo(bpm: number, now: number, proportional = false) {
+    const base=this.study.score.tempo || 120
+    if (!Number.isFinite(bpm) || bpm <= 0 ||
+        (!proportional && (bpm < Math.min(30,Math.floor(base*.25)) || bpm > Math.max(300,Math.ceil(base*1.2))))) return
     this.update(now)
-    this.bpm = bpm
+    this.ratio = bpm/base
     this.sync()
   }
 
   update(now: number) {
     if (!this.playing) return
-    this.tick += Math.max(0, now - this.last) * ticks * this.bpm / 60000
+    if (now < this.last) return
+    let remaining=now-this.last
+    // Deliver exact tempo boundaries even when the display skips a frame.
+    for (;;) {
+      const next=this.counting ?? this.study.tempos.find(t=>t.tick>this.tick)?.tick
+      if (next===undefined || next>=(this.cycle?.[1]??this.study.end)) break
+      const gap=(next-this.tick)*60000/(ticks*this.bpm)
+      if (gap>remaining) break
+      remaining-=gap
+      this.tick=next
+      this.counting=undefined
+      this.send('none',now-remaining)
+    }
+    this.tick += remaining * ticks * this.bpm / 60000
     this.last = now
     if (this.cycle && this.tick >= this.cycle[1]) {
       const [a, b] = this.cycle
-      this.tick = a + (this.tick - a) % (b - a)
+      const overshoot=(this.tick-b)*60000/(ticks*this.bpm)
+      const nextBpm=this.ratio*(referenceAt(this.study.tempos,a) ?? (this.study.score.tempo||120))
+      this.tick = a + (overshoot*ticks*nextBpm/60000) % (b-a)
       this.send('wrap')
     } else if (this.tick >= this.study.end) {
       this.tick = this.study.end

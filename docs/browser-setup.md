@@ -1,0 +1,31 @@
+# Practice in Chrome
+
+Run `make web` and open the loopback address printed by Vite. Use the same address each time. Browser storage is specific to the hostname and port. The browser needs no Logic session. See [building locally](build.md) for the toolchain.
+
+## First session
+
+1. Open a local Guitar Pro, MusicXML or alphaTex score, or drop it on the page. Select your guitar part. The included original exercise is ready to use.
+2. Open **Practice settings**. Set first and last bars in playback order. **Set solo** saves the full range for this revision. A second visit to the same written bar has its own entry. Choose **Full solo**, a one-bar or two-bar loop, or **Loop off** in the tab toolbar.
+3. Pick a speed under **Guitar & sound**. The percentage scales every tempo segment. The slider sets the opening BPM. **Play tab** renders the selected file with the bundled alphaTab instruments. **Mute lead** leaves the tab and targets visible. With just one part, unmute it for a guide or turn on **Click**. The backing renderer supports up to ten minutes at the chosen speed. Rebuilding the backing after a tempo change pauses playback.
+4. Use **4-beat count-in** for a lead-in, then play. Space toggles playback when focus is outside a control. Select a note to jump. Rewind to the start of the loop after a jump to begin a complete scored attempt.
+5. Stop on a fretted note to set **Finger at cursor**. Use **Verified by you** for a checked choice. A suggestion can fill a gap. **From tab** clears the override. Changes are local to the score revision, track and occurrence. An open string needs no finger. A tie inherits the originating choice.
+
+## Connect a guitar
+
+Select **Start input** when ready. Chrome asks for permission. Pick the audio interface and its left or right channel. The meter and detector take the dry signal. The browser requests raw input and flags processing reported by the driver. Close other software monitoring that input if it produces a second sound. Use headphones and begin with monitoring off and a low output level. Turning off **Monitor** leaves detection active. **Stop input** releases capture.
+
+The page shows the audio context sample rate and the browser's output delay estimate when available. The context requests interactive latency. Chrome chooses the buffer. Configure the interface in its own app if necessary. Check the [timing procedure](practice.md) after changing the setup. The eight-click test measures combined delay including the player's timing. Do not add the displayed output estimate to that correction.
+
+## Amp and cabinet
+
+The monitor path includes input gain, a 70 Hz high-pass filter, a four-times oversampled drive stage, bass, mid and treble filters, a cabinet and master level. The monitor starts muted on every connection. Amp bypass preserves the cabinet selection and master level.
+
+Supply your own impulse responses. Keep them under ignored `content/ir/` with a local note of the cabinet, microphone, position, source and usage rights. Use one cabinet with matching capture levels and leading delays. Suggested positions are dynamic on axis, dynamic off axis and ribbon. Under **Load capture for**, select a position and use **Open IR** to load its capture. Repeat for the other positions, then choose Mic A and Mic B, switch on the cabinet and vary **Blend**. Zero selects A alone and 100 selects B alone.
+
+Use decodable mono or stereo impulse files up to two seconds and 8 MB each. Silence or a failed decode leaves the previous response active. The cabinet stays bypassed until every position used in the mix has a capture. The selectors and controls are remembered. Reopen the impulse files after starting a new input session. The monitor applies short gain ramps during changes. Listening checks against the real cabinet captures are pending.
+
+## Local data and checks
+
+The last valid imported tab stays in IndexedDB. **Original study** forgets its saved bytes while preserving summaries. Practice settings and the versioned browser log use local storage. Neither scores nor input leave the page. Browser data is separate from the AU. Clearing site data removes it.
+
+`make verify-browser` runs an isolated, muted Chrome session on loopback. It uses synthetic streams and the original exercise. It checks refusal and retry, channel changes, monitor state, device loss, file replacement, zoom, range restore, storage failure, responsive scrolling, backing duration, count-in, cabinet switching, calibration and complete scored passes at 60% and 100%. The output estimates in this test do not measure an interface. Physical latency, monitoring comfort and listening checks with a real instrument are outstanding.

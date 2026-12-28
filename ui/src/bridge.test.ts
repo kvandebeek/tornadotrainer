@@ -50,3 +50,19 @@ test('each native instance subscribes before asking for its own snapshot', () =>
   }
   expect(log).toEqual([96, 123])
 })
+
+test('browser applies speed to each reference segment, counts in and emits an exact boundary', () => {
+  const song = readScore(new TextEncoder().encode(String.raw`\tempo 100 . :1 2.2 | \tempo 80 3.2 |`),'test.tex')
+  const frames:Frame[]=[]
+  const clock=new PracticeClock(song,f=>frames.push(f))
+  clock.tempo(70,0)
+  clock.play(100,4)
+  expect(frames.at(-1)).toMatchObject({ppq:-4,countUntil:0,bpm:70})
+  clock.update(100+8*60000/70+100)
+  expect(frames.at(-2)).toMatchObject({ppq:4,bpm:56})
+  expect(frames.at(-2)?.elapsed).toBeCloseTo(100+8*60000/70)
+  expect(frames.at(-1)?.ppq).toBeCloseTo(4+56/600)
+  clock.update(100+8*60000/70+4*60000/56+100)
+  expect(frames.at(-1)).toMatchObject({change:'wrap',bpm:70})
+  expect(frames.at(-1)?.ppq).toBeCloseTo(70/600)
+})
