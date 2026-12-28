@@ -55,3 +55,7 @@ verify-editor:
 	mkdir -p "$(BUILD_DIR)"
 	xcrun clang++ -std=c++20 -fobjc-arc -framework AppKit -framework WebKit -framework AudioToolbox plugin/tests/InstalledEditor.mm -o "$(BUILD_DIR)/verify-editor"
 	"$(BUILD_DIR)/verify-editor" "$(BUILD_DIR)/editor.png"
+
+.PHONY: detect-wav
+detect-wav: configure
+	cmake --build "$(BUILD_DIR)" --config $(CONFIG) --parallel $(JOBS) --target detect_wav

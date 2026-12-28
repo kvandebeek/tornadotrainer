@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+if [ ! -x "$root/build/detect_wav" ] || [ "$root/plugin/core/Notes.h" -nt "$root/build/detect_wav" ] || [ "$root/plugin/core/Pitch.h" -nt "$root/build/detect_wav" ] || [ "$root/tools/detect-wav.cpp" -nt "$root/build/detect_wav" ]; then
+  make -C "$root" detect-wav >&2
+fi
+exec "$root/build/detect_wav" "$@"

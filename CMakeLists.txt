@@ -15,7 +15,7 @@ FetchContent_Declare(Catch2
 FetchContent_MakeAvailable(JUCE Catch2)
 
 enable_testing()
-add_executable(core_tests plugin/tests/CoreTests.cpp plugin/tests/PitchTests.cpp)
+add_executable(core_tests plugin/tests/CoreTests.cpp plugin/tests/PitchTests.cpp plugin/tests/NotesTests.cpp)
 target_include_directories(core_tests PRIVATE plugin/core)
 target_link_libraries(core_tests PRIVATE Catch2::Catch2WithMain)
 add_test(NAME core COMMAND core_tests)
@@ -40,3 +40,8 @@ if(APPLE)
         PracticeResources juce::juce_audio_processors juce::juce_gui_extra
         PUBLIC juce::juce_recommended_config_flags)
 endif()
+
+add_executable(detect_wav tools/detect-wav.cpp)
+target_include_directories(detect_wav PRIVATE plugin/core)
+target_compile_definitions(detect_wav PRIVATE JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0 JUCE_USE_FLAC=0 JUCE_USE_OGGVORBIS=0)
+target_link_libraries(detect_wav PRIVATE juce::juce_audio_formats)

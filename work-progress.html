@@ -116,7 +116,7 @@ const PLAN = [
     ]},
     { id: "US-10", title: "I can pick the lead guitar track and the solo's bars", packets: [
       ["US-10.1", "Track selector; E standard tuning check with warning", 1, "doing"],
-      ["US-10.2", "Validate and remember the full solo range and repeat occurrence", 1, "todo"],
+      ["US-10.2", "Validate and remember the full solo range and repeat occurrence", 1, "doing"],
     ]},
     { id: "US-11", title: "The tab follows Logic's playhead", packets: [
       ["US-11.1", "Map host position to ticks across pickups, repeats and meter changes", 1, "doing"],
@@ -128,12 +128,12 @@ const PLAN = [
   ]},
   { id: "4", title: "Logic session: play along at any tempo", stories: [
     { id: "US-13", title: "A Logic project whose bars line up with the tab", packets: [
-      ["US-13.1", "tools/tab2midi script", 1, "todo"],
-      ["US-13.2", "Verify exported tracks, meter, tempo and repeated bars", 1, "todo"],
+      ["US-13.1", "tools/tab2midi script", 1, "done"],
+      ["US-13.2", "Verify exported tracks, meter, tempo and repeated bars", 1, "done"],
       ["US-13.3", "docs/logic-setup.md; manual bar-alignment check", 1, "todo"],
     ]},
     { id: "US-14", title: "I can practise at any tempo and see it as a percentage", packets: [
-      ["US-14.1", "Original tempo map from tab; BPM and percentage in UI", 1, "todo"],
+      ["US-14.1", "Original tempo map from tab; BPM and percentage in UI", 1, "doing"],
       ["US-14.2", "Verify Varispeed against elapsed time and document the result", 1, "todo"],
     ]},
     { id: "US-15", title: "I can play along with the original recording, slowed without changing pitch", packets: [
@@ -147,8 +147,8 @@ const PLAN = [
       ["US-16.2", "Tests: range, accuracy, octave errors, silence and noise", 1, "done"],
     ]},
     { id: "US-17", title: "Every note I play becomes a note event", packets: [
-      ["US-17.1", "Track attack IDs for picked, held and legato notes", 2, "todo"],
-      ["US-17.2", "Tests: picked, legato, repeated notes, fast run", 1, "todo"],
+      ["US-17.1", "Track attack IDs for picked, held and legato notes", 2, "done"],
+      ["US-17.2", "Tests: picked, legato, repeated notes, fast run", 1, "done"],
     ]},
     { id: "US-18", title: "My notes reach the UI with Logic's position", packets: [
       ["US-18.1", "Stamp original onsets and test delayed events and queue overflow", 1, "todo"],
@@ -159,32 +159,32 @@ const PLAN = [
       ["US-19.2", "Calibrate against eight clicks and test retries and outliers", 1, "todo"],
     ]},
     { id: "US-20", title: "Bends and vibrato are heard as what they are", packets: [
-      ["US-20.1", "Track glide and release under one attack ID", 1, "todo"],
-      ["US-20.2", "Test glide, release, vibrato and re-picking", 1, "todo"],
+      ["US-20.1", "Track glide and release under one attack ID", 1, "done"],
+      ["US-20.2", "Test glide, release, vibrato and re-picking", 1, "done"],
     ]},
     { id: "US-21", title: "It works on my real guitar", packets: [
-      ["US-21.1", "Build tools/detect-wav and reserve takes for validation", 1, "todo"],
+      ["US-21.1", "Build tools/detect-wav and reserve takes for validation", 1, "doing"],
       ["US-21.2", "Tune separately and report precision, recall and timing by speed", 1, "todo"],
     ]},
   ]},
   { id: "6", title: "Played versus tab", stories: [
     { id: "US-22", title: "The tool knows which notes the tab expects", packets: [
-      ["US-22.1", "Extract targets and attach the local fingering guidance", 1, "todo"],
-      ["US-22.2", "Test repeats, ties, bends, timing-only notes and double stops", 1, "todo"],
+      ["US-22.1", "Extract targets and attach the local fingering guidance", 1, "doing"],
+      ["US-22.2", "Test repeats, ties, bends, timing-only notes and double stops", 1, "done"],
     ]},
     { id: "US-23", title: "Each note I play is matched to the tab", packets: [
-      ["US-23.1", "Incremental matcher: hit, wrong, missed, extra, timing error", 2, "todo"],
-      ["US-23.2", "Test competing attacks, exact boundaries, seeks and delayed wraps", 1, "todo"],
+      ["US-23.1", "Incremental matcher: hit, wrong, missed, extra, timing error", 2, "done"],
+      ["US-23.2", "Test competing attacks, exact boundaries, seeks and delayed wraps", 1, "doing"],
     ]},
     { id: "US-24", title: "I see my playing on the tab as I play", packets: [
       ["US-24.1", "Overlay on the tab: hit, wrong and missed colours", 2, "todo"],
-      ["US-24.2", "Show detected pitches, suggested frets and extras", 1, "todo"],
+      ["US-24.2", "Show detected pitches, suggested frets and extras", 1, "doing"],
     ]},
     { id: "US-25", title: "I see whether I was early or late", packets: [
-      ["US-25.1", "Early/late tick with on-time threshold", 1, "todo"],
+      ["US-25.1", "Early/late tick with on-time threshold", 1, "doing"],
     ]},
     { id: "US-26", title: "My bends are judged on pitch", packets: [
-      ["US-26.1", "Check bends, releases and slides in order", 1, "todo"],
+      ["US-26.1", "Check bends, releases and slides in order", 1, "done"],
       ["US-26.2", "Mark flat, sharp and incomplete gestures", 1, "todo"],
     ]},
     { id: "US-27", title: "Detector and matcher agree end to end", packets: [

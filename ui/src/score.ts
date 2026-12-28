@@ -14,7 +14,9 @@ export interface Cue {
   visit: number
   beat: model.Beat
 }
+export interface Tempo { tick: number, bpm: number }
 export interface Study {
+  tempos: Tempo[]
   score: model.Score
   track: number
   choices: number[]
@@ -30,9 +32,9 @@ export function pitchName(midiNote: number) {
     + (Math.floor(midiNote / 12) - 1)
 }
 
-export function pitchReading(hz?: number) {
+export function pitchReading(hz?: number, concert = 440) {
   if (!hz || hz <= 0 || !Number.isFinite(hz)) return '—'
-  const value = 69 + 12 * Math.log2(hz / 440)
+  const value = 69 + 12 * Math.log2(hz / concert)
   const closest = Math.round(value)
   const cents = Math.round((value - closest) * 100)
   return pitchName(closest) + '  ' + (cents > 0 ? '+' : '') + cents + '¢'
@@ -43,10 +45,52 @@ export function tuningName(notes: number[], capo: number) {
   return [...notes].reverse().map(pitchName).join(' ') + ' · Capo ' + capo
 }
 
+// alphaTab synthesizes a 120 BPM default for text imports without tempo.
+// Keep these playable but never treat that default as a reference speed.
+const noTempo = new WeakSet<model.Score>()
 export function parseScore(data: Uint8Array, name: string) {
-  return /\.(alphatex|tex)$/i.test(name)
-    ? importer.ScoreLoader.loadAlphaTex(new TextDecoder().decode(data))
-    : importer.ScoreLoader.loadScoreFromBytes(data)
+  const tex = /\.(alphatex|tex)$/i.test(name)
+  const xml = /\.(musicxml|xml)$/i.test(name)
+  const text = tex || xml ? new TextDecoder().decode(data) : ''
+  const score = tex ? importer.ScoreLoader.loadAlphaTex(text) : importer.ScoreLoader.loadScoreFromBytes(data)
+  if ((tex && !/\\tempo\s+[1-9]\d*/i.test(text)) ||
+      (xml && !/(?:<sound\b[^>]*\btempo\s*=|<per-minute>)/i.test(text))) noTempo.add(score)
+  return score
+}
+
+function generate(score: model.Score) {
+  const file = new midi.MidiFile()
+  file.format = midi.MidiFileFormat.MultiTrack
+  const generator = new midi.MidiFileGenerator(score, new Settings(), new midi.AlphaSynthMidiFileHandler(file, true))
+  generator.generate()
+  return { file, order: generator.tickLookup.masterBars }
+}
+
+export function exportMidi(score: model.Score) {
+  return generate(score).file.toBinary()
+}
+
+export function referenceAt(tempos: Tempo[], tick: number) {
+  const bpm = tempos.findLast(t => t.tick <= tick)?.bpm
+  return bpm && Number.isFinite(bpm) && bpm > 0 ? bpm : undefined
+}
+
+export function speedAt(tempos: Tempo[], tick: number, bpm?: number) {
+  const ref = referenceAt(tempos, tick)
+  return ref && bpm && bpm > 0 && Number.isFinite(bpm) ? 100 * bpm / ref : undefined
+}
+
+export function selection(study: Study, first: number, last: number): Span {
+  if (!study.bars[first] || !study.bars[last] || last < first)
+    throw new Error('Choose a first and last bar in playback order.')
+  return [study.bars[first].start, study.bars[last].end]
+}
+
+export function intersection(solo: Span, cycle?: Span): Span | undefined {
+  if (!cycle) return solo
+  const start = Math.max(solo[0], cycle[0])
+  const end = Math.min(solo[1], cycle[1])
+  if (end > start) return [start, end]
 }
 
 export function readScore(data: Uint8Array, name: string) {
@@ -64,11 +108,13 @@ export function selectTrack(score: model.Score, track?: number): Study {
   const staff = score.tracks[selected].staves[0]
   // Use alphaTab's own playback order for repeats and alternate endings.
   // This in-memory lookup runs with the player disabled.
-  const generator = new midi.MidiFileGenerator(score, new Settings(),
-    new midi.AlphaSynthMidiFileHandler(new midi.MidiFile()))
-  generator.generate()
+  const { order } = generate(score)
   const cues: Cue[] = []
-  const bars = generator.tickLookup.masterBars.map(({ masterBar: b, start, end }, visit): Visit => {
+  const tempos: Tempo[] = []
+  const bars = order.map(({ masterBar: b, start, end, tempoChanges }, visit): Visit => {
+    if (!noTempo.has(score)) for (const { tick, tempo } of tempoChanges) {
+      if (tempos.at(-1)?.bpm !== tempo) tempos.push({ tick, bpm: tempo })
+    }
     for (const beat of staff.bars[b.index]?.voices[0]?.beats ?? []) {
       if (beat.playbackDuration <= 0) continue
       const tick = start + beat.playbackStart
@@ -78,7 +124,7 @@ export function selectTrack(score: model.Score, track?: number): Study {
   })
   if (!bars.length || !cues.length) throw new Error('This part has no playable beats.')
   return {
-    score, track: selected, choices, bars, cues, end: bars[bars.length - 1].end,
+    score, track: selected, choices, bars, tempos, cues, end: bars[bars.length - 1].end,
     pickup: score.masterBars[0].isAnacrusis ? bars[0].end : 0,
     tuning: tuningName(staff.tuning, staff.capo)
   }
