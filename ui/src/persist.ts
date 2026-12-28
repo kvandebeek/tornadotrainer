@@ -20,19 +20,28 @@ export function localPreferences(): Preferences {
   if (!data || typeof data !== 'object') throw Error('Invalid settings')
   return data
 }
-export function localLog(): Entry[] {
-  const data = JSON.parse(localStorage.getItem('trainer.log') || '{"version":1,"entries":[]}')
-  if (data.version !== 1 || !Array.isArray(data.entries) ||
-      !data.entries.every((e: Entry) => e && typeof e.id==='string' && typeof e.group==='string' &&
-        Array.isArray(e.bars) && Number.isFinite(e.speed) && Number.isFinite(e.accuracy)))
-    throw Error('Unknown practice history format')
-  return data.entries
+function counts(row: Entry['bars'][number] | Entry) {
+  return row && [row.hit,row.wrong,row.missed,row.extras].every(n=>Number.isSafeInteger(n) && n>=0)
 }
+export function validLog(value: unknown): value is Entry[] {
+  return Array.isArray(value) && value.every((e: Entry) => e && typeof e.id==='string' && e.id &&
+    typeof e.group==='string' && typeof e.date==='string' && typeof e.clean==='boolean' &&
+    typeof e.device==='string' && typeof e.revision==='string' && Number.isFinite(e.speed) &&
+    e.speed>0 && Number.isFinite(e.accuracy) && e.accuracy>=0 && e.accuracy<=1 && counts(e) &&
+    Array.isArray(e.range) && e.range.length===2 && e.range.every(Number.isFinite) &&
+    Array.isArray(e.bars) && e.bars.every(b=>counts(b) && Number.isInteger(b.visit) && Number.isInteger(b.bar)))
+}
+function storedHistory() {
+  const data = JSON.parse(localStorage.getItem('trainer.log') || '{"version":1,"entries":[]}')
+  if (data?.version !== 1 || !validLog(data.entries)) throw Error('Unknown practice history format')
+  return data as {version:1, entries:Entry[]}
+}
+export function localLog() { return storedHistory().entries }
 export function appendLocal(entry: Entry) {
-  const items = localLog()
-  if (!items.some(e=>e.id===entry.id)) items.push(entry)
-  localStorage.setItem('trainer.log',JSON.stringify({version:1, entries:items}))
-  return items
+  const data=storedHistory()
+  if (!data.entries.some(e=>e.id===entry.id)) data.entries.push(entry)
+  localStorage.setItem('trainer.log',JSON.stringify(data))
+  return data.entries
 }
 
 export async function savedTab(value?: StoredTab | null) {

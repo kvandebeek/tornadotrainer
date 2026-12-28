@@ -26,7 +26,15 @@ inline juce::var history(const juce::File& file, const juce::var& entry = {})
     }
     else root = JSON::parse(file);
     auto valid = [](const var& item) {
-        return item.isObject() && item["id"].isString() && item["id"].toString().isNotEmpty()
+        if (!item.isObject() || !item["bars"].isArray() || item["range"].size() != 2) return false;
+        auto integer = [](const var& n) {
+            return n.isInt() || n.isInt64() || (n.isDouble() && std::floor(double(n)) == double(n));
+        };
+        for (const auto& bar : *item["bars"].getArray())
+            if (!bar.isObject() || !integer(bar["visit"]) || !integer(bar["bar"])) return false;
+        return item["id"].isString() && item["id"].toString().isNotEmpty()
+            && item["device"].isString() && item["revision"].isString() && item["range"].isArray()
+            && (item["accuracy"].isDouble() || integer(item["accuracy"]))
             && item["group"].isString() && item["date"].isString() && item["clean"].isBool()
             && (item["speed"].isDouble() || item["speed"].isInt() || item["speed"].isInt64());
     };

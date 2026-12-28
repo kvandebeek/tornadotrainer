@@ -39,6 +39,7 @@ struct Host
     double rate = 0, tone = 0;
     int64_t cursor = 0;
     bool running = false;
+    double cycleStart = 0, cycleEnd = 16;
 
     explicit Host(AudioComponent component)
     {
@@ -66,8 +67,8 @@ struct Host
             if (changed) *changed = true;
             if (samples) *samples = double(host->cursor);
             if (cycle) *cycle = true;
-            if (start) *start = 0;
-            if (end) *end = 16;
+            if (start) *start = host->cycleStart;
+            if (end) *end = host->cycleEnd;
             return noErr;
         };
         check(AudioUnitSetProperty(unit, kAudioUnitProperty_HostCallbacks, kAudioUnitScope_Global,
@@ -211,6 +212,52 @@ struct Host
         pump(.12);
     }
 
+    void wrap()
+    {
+        cycleStart=4;
+        cycleEnd=8;
+        render(4,120);
+        pump(.09);
+        running=true;
+        const double step=2.*128/rate;
+        render(8-step,120);
+        pump(.08);
+        NSString* state=evaluate(@"[document.getElementById('cycle').textContent,"
+          "document.querySelectorAll('#bands i').length,document.getElementById('next-finger').textContent].join('|')");
+        std::printf("One-bar cycle before wrap: %s\n",state.UTF8String);
+        if (![state hasPrefix:@"4–8 QN|1|Next 4"]) check(kAudio_ParamError, "one-bar cycle");
+        render(4,120);
+        pump(.08);
+        state=evaluate(@"[document.getElementById('suggestion').textContent,"
+          "document.getElementById('judging').textContent].join('|')");
+        std::printf("At exclusive end: %s\n",state.UTF8String);
+        if (![state hasPrefix:@"4 · Little|Listening"]) check(kAudio_ParamError, "cycle boundary");
+        running=false;
+        render(4+step,120);
+        pump(.08);
+        cycleStart=0;
+        cycleEnd=16;
+        evaluate(@"(()=>{const a=document.getElementById('concert');a.value='442';a.dispatchEvent(new Event('change'));return 'ok'})()");
+        pump(.1);
+    }
+
+    void recall(AudioComponent component)
+    {
+        CFPropertyListRef saved=nullptr;
+        UInt32 size=sizeof(saved);
+        check(AudioUnitGetProperty(unit,kAudioUnitProperty_ClassInfo,kAudioUnitScope_Global,0,&saved,&size),"get AU state");
+        Host copy(component);
+        check(AudioUnitSetProperty(copy.unit,kAudioUnitProperty_ClassInfo,kAudioUnitScope_Global,0,&saved,size),"restore AU state");
+        CFRelease(saved);
+        copy.render(3,120);
+        copy.open();
+        copy.expect(120);
+        NSString* state=copy.evaluate(@"[document.getElementById('concert').value,document.getElementById('scale').textContent].join('|')");
+        if (![state isEqualToString:@"442|125%"]) check(kAudio_ParamError, "AU state round trip");
+        std::printf("Independent AU recalled reference and zoom: %s\n",state.UTF8String);
+        copy.close();
+    }
+
     void snapshot(NSString* path)
     {
         WKWebView* web = findBrowser(window.contentView);
@@ -277,6 +324,7 @@ int main(int argc, char** argv)
             a.render(2, 112);
             a.expect(112, @"|A4 ");
             a.practice();
+            a.wrap();
             a.close();
         }
         for (int i = 1; i <= 5; ++i)
@@ -292,6 +340,7 @@ int main(int argc, char** argv)
                 a.close();
             }
         }
+        a.recall(component);
         b.close();
     }
 }

@@ -185,8 +185,23 @@ export class Notation {
     show('last-mark',latest)
   }
 
+  // Only the translucent playhead moves between host frames. The note
+  // outline, fretting advice and judgement stay on authoritative ticks.
+  interpolate(tick:number) {
+    const cue=at(this.study.cues,this.tick)
+    if (!cue || this.cursor.hidden) return
+    const box=this.api.boundsLookup?.findBeat(cue.beat)
+    if (!box) return
+    const next=at(this.study.cues,cue.end)
+    const nextX=next && next.visit===cue.visit ? this.api.boundsLookup?.findBeat(next.beat)?.onNotesX : undefined
+    const finish=nextX ?? box.realBounds.x+box.realBounds.w
+    const fraction=Math.min(1,Math.max(0,(tick-cue.start)/(cue.end-cue.start)))
+    this.cursor.style.transform='translateX('+Math.max(0,finish-box.onNotesX)*fraction+'px)'
+  }
+
   draw(tick: number, cycle?: Span) {
     this.tick = tick
+    this.cursor.style.transform=''
     this.range = cycle
     this.paintCycle(cycle)
     const cue = at(this.study.cues, tick)

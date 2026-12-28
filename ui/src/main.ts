@@ -6,7 +6,7 @@ import { BrowserAudio } from './browser'
 import { Session } from './session'
 import { calibration, type Entry } from './progress'
 import { el, show, panel } from './panel'
-import { appendLocal, fingerprint, localLog, localPreferences, numberIn, savedTab, type Preferences, type StoredTab } from './persist'
+import { appendLocal, fingerprint, localLog, validLog, localPreferences, numberIn, savedTab, type Preferences, type StoredTab } from './persist'
 import { barBeat } from './position'
 import { Notation } from './notation'
 import {
@@ -72,6 +72,7 @@ async function start() {
   let device = host ? 'Logic' : 'Browser'
   let solo: Span = [0,original.end]
   let log: Entry[] = []
+  let canWriteLog=true
   let recent: string[] = []
   let session: Session
   let blocked = false
@@ -130,7 +131,8 @@ async function start() {
 
   function record(entry: Entry) {
     log.push(entry)
-    if (host) host.emitEvent('log',entry)
+    if (!canWriteLog) error('Practice log unavailable. This session remains in memory.')
+    else if (host) host.emitEvent('log',entry)
     else try { log = appendLocal(entry) } catch { unsaved() }
     review()
   }
@@ -234,13 +236,14 @@ async function start() {
     if (host && next.rate) {
       const current = 'Logic '+next.rate+' Hz / '+next.buffer
       if (device!==current) {
-        if (device!=='Logic' && prefs.offsets?.[current] === undefined)
-          show('advice','Audio setup changed. Check the timing offset before scoring.')
+        if (Object.keys(prefs.offsets??{}).length && prefs.offsets?.[current] === undefined)
+          error('Audio setup changed. Check the timing offset in Practice settings.')
         device=current
         resetSession()
       }
     }
     if (clicks) calibrate(next)
+    if (!next.playing || next.change!=='none') notation.interpolate(-1)
     if (frame.countUntil!==undefined && next.countUntil===undefined && next.playing && next.change==='none')
       next.change='play'
     frame = next
@@ -372,7 +375,10 @@ async function start() {
       openTab({...data,bytes},data.restore)
     })
     host.addEventListener('history',data=>{
-      if (!Array.isArray(data)) return error('Practice log unavailable. This session remains in memory.')
+      if (!validLog(data)) {
+        canWriteLog=false
+        return error('Practice log unavailable. This session remains in memory.')
+      }
       const stored = new Set(data.map(e=>e.id))
       log = data.concat(log.filter(e=>!stored.has(e.id)))
       review()
@@ -393,7 +399,11 @@ async function start() {
   } else {
     audio = new BrowserAudio(ms=>clock?.pulse(ms),id=>{
       clock?.stop()
-      if (id!=='Browser') device=id
+      if (id!=='Browser') {
+        if (Object.keys(prefs.offsets??{}).length && prefs.offsets?.[id]===undefined)
+          error('Audio input changed. Check the timing offset in Practice settings.')
+        device=id
+      }
       resetCalibration()
       resetSession()
       el('trainer').dataset.live=String(!!audio?.active)
@@ -402,7 +412,12 @@ async function start() {
       recent=[]
       show('recent-notes','')
     })
-    try { log = localLog(); restore(localPreferences()) } catch { restore({}); unsaved() }
+    try { restore(localPreferences()) } catch { restore({}); unsaved() }
+    try { log = localLog() } catch { canWriteLog=false; unsaved() }
+    if (!blocked) {
+      device=log.findLast(e=>e.revision===revision && e.track===study.track)?.device ?? 'Browser'
+      resetSession()
+    }
     try {
       const tab = await savedTab()
       if (tab && tab.revision===prefs.revision && tab.revision===await fingerprint(tab.bytes)) openTab(tab,true)
@@ -414,6 +429,16 @@ async function start() {
     }
     requestAnimationFrame(advance)
   }
+
+  function animate(ms:number) {
+    if (frame.playing && frame.bpm && frame.change==='none' && frame.countUntil===undefined && !missing) {
+      const dt=Math.max(0,Math.min(40,ms-lastFrame))
+      const until=Math.min(solo[1],cycle?.[1]??Infinity)
+      notation.interpolate(Math.min(until,tick+dt*ticks*frame.bpm/60000))
+    }
+    requestAnimationFrame(animate)
+  }
+  requestAnimationFrame(animate)
 
   el('open').onclick = () => host ? host.emitEvent('openTab',{}) : input('file').click()
   async function importFile(file?: File) {
