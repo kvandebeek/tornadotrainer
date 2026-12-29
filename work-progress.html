@@ -333,8 +333,8 @@ let html = `<section class="total">
   <ul>
     <li><strong>Score</strong> · Compared both PDFs. Checked all 1,226 MIDI attack times across the lead and two rhythm parts. Fingerings remain suggestions.</li>
     <li><strong>Logic</strong> · Reopened the muted project and verified the preset. Fixed Speed Only tracking at 70%. All 3,400,164 output samples matched in tests with three pedals.</li>
-    <li><strong>Browser</strong> · Followed all 50 bars in real time. Simulated input scored 404/404 at three speeds, then detected the injected mistakes. Tested separate playback and input routes.</li>
-    <li><strong>Stability</strong> · Tested 12 minutes of audio at four sample rates, one million queue transfers, a simulated hour of looping and both memory and undefined behavior checks.</li>
+    <li><strong>Browser</strong> · Followed all 50 bars in real time. Replayed 404 targets at three speeds and detected injected mistakes. Chrome retained separate timing offsets across device changes and reloads.</li>
+    <li><strong>Stability</strong> · The core passed both sanitizers, 12 minutes of audio at four rates and one million queue transfers. The installed AU preserved every sample across three offline hours. One callback exceeded its time budget on the first run.</li>
   </ul>
   <a href="docs/verification.md">Results and limitations</a> · <a href="docs/build.md">Repeat the tests</a>
 </section>`;

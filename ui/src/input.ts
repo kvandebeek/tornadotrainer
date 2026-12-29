@@ -1,5 +1,6 @@
 import type { Frame } from './bridge'
 import { Amp } from './amp'
+import { browserSetup } from './persist'
 import workletUrl from './worklet.ts?worker&url'
 
 async function withTimeout(task:Promise<void>) {
@@ -77,6 +78,8 @@ export class Guitar {
         }),withTimeout(ctx.audioWorklet.addModule(workletUrl)),navigator.mediaDevices.enumerateDevices()
       ])
       if (token!==this.serial) return
+      const setup=await browserSetup(devices,settings.deviceId||id,sink,ctx.sampleRate,channel)
+      if (token!==this.serial) return
       const node = new AudioWorkletNode(ctx,'guitar-input',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1]})
       const splitter = ctx.createChannelSplitter(width)
       ctx.createMediaStreamSource(stream).connect(splitter)
@@ -88,7 +91,7 @@ export class Guitar {
       const outputs=devices.filter(d=>d.kind==='audiooutput')
       const output=outputs.find(d=>d.deviceId===(sink||'default'))
       if(sink && !output) throw Error('Playback device disappeared. Check the output.')
-      return {devices:devices.filter(d=>d.kind==='audioinput'),settings,ctx,outputs,output}
+      return {devices:devices.filter(d=>d.kind==='audioinput'),settings,ctx,outputs,output,setup}
     } catch (e) {
       if(token!==this.serial) return
       this.close()

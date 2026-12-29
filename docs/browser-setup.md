@@ -22,6 +22,8 @@ Plug in the Mac headphones before starting. After **Start input**, choose the Sc
 
 The playback choice applies to the monitor, click and backing. Selecting another output stops playback and resets monitoring to muted. The page keeps the choice for playback after **Stop input** and resets to system default on reload. A failed explicit output stops audio. Check the connection, choose a working output and restart. This selection is local to the page.
 
+Timing corrections are saved per input, channel, sample rate and playback endpoint. After a reload, select the same devices again to recall the offset. Chrome may change device IDs after site data or permissions are cleared. If Chrome reports ambiguous devices or you used an earlier build that keyed corrections by temporary group ID, confirm the timing once more. Earlier entries remain in the history. The new key stores a digest instead of the device names.
+
 `make devices` prints the current Core Audio routes, sample rates, buffer sizes and reported hardware offsets without starting a stream. The setup check on 29 December found a Scarlett 4i4 USB with six inputs and the Mac mini speakers as output. Both reported 48 kHz and 512 frames. No headphone route was active during that check.
 
 Chrome can expose fewer channels than Core Audio. For the first pair choose **1 · Left / mono** or **2 · Right**. The status shows the input channel, output label where available, context rate and estimated output latency. The page stops audio on a reported device change. Reconnect with **Start input** and check timing again. Use the eight-click exercise to estimate combined timing. A physical loopback or independent recording is needed to isolate round-trip delay from player timing.

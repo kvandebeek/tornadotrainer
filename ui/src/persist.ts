@@ -71,3 +71,31 @@ export async function fingerprint(data: Uint8Array) {
   const hash = await crypto.subtle.digest('SHA-256',new Uint8Array(data))
   return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')
 }
+
+type Endpoint = Pick<MediaDeviceInfo, 'deviceId'|'kind'|'groupId'|'label'>
+
+// Chrome assigns new group IDs on each page load. Use them only to
+// resolve a default alias to the real device within this enumeration.
+function endpoint(devices:Endpoint[], kind:MediaDeviceKind, selected:string) {
+  const isAlias=(id:string)=>!id || id==='default' || id==='communications'
+  if (!isAlias(selected)) return ['id',selected]
+  const options=devices.filter(d=>d.kind===kind)
+  const current=options.find(d=>d.deviceId===(selected||'default'))
+  const peers=options.filter(d=>!isAlias(d.deviceId))
+  const group=peers.filter(d=>current?.groupId && d.groupId===current.groupId)
+  if (group.length===1) return ['id',group[0].deviceId]
+  // Some drivers expose the default separately without a matching group.
+  const label=current?.label
+  const names=peers.filter(d=>d.label && (label===d.label || label?.endsWith(' - '+d.label)))
+  if (names.length===1) return ['id',names[0].deviceId]
+  if (label && !names.length) return ['label',label]
+  // Prefer a new correction to reusing one across ambiguous devices.
+  return ['unresolved',selected||'default',current?.groupId]
+}
+
+export async function browserSetup(devices:Endpoint[], input:string, output:string, rate:number, channel:number) {
+  const route=JSON.stringify([endpoint(devices,'audioinput',input),
+    endpoint(devices,'audiooutput',output),rate,channel])
+  // Neither hardware labels nor raw device IDs need to go in the log.
+  return 'Browser '+await fingerprint(new TextEncoder().encode(route))
+}

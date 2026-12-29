@@ -131,8 +131,7 @@ export class BrowserAudio {
         show('listen','Stop input')
         el('effects').hidden=false
         this.updateAmp()
-        reset('Browser '+(s.deviceId||'default')+' / '+ctx.sampleRate+' / '+channel+
-          (output?.groupId||sink?' / output '+(output?.groupId||sink):''))
+        reset(ready.setup)
         this.restoreCaptures()
       } catch (e) { stop(e instanceof Error ? e.message+' · Retry with Start input' : 'Input failed · Retry') }
     }

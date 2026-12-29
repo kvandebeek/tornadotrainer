@@ -23,6 +23,8 @@ const select = (id: string) => el(id) as HTMLSelectElement
 const input = (id: string) => el(id) as HTMLInputElement
 const button = (id: string) => el(id) as HTMLButtonElement
 const error = (msg: string) => { show('error', msg); el('error').hidden = !msg }
+const routeWarning = 'Audio route changed. Check the timing offset in Practice settings.'
+const clearRouteWarning = () => { if (el('error').textContent===routeWarning) error('') }
 const now = () => performance.now()
 
 function artwork() {
@@ -405,7 +407,8 @@ async function start() {
       clock?.stop()
       if (id!=='Browser') {
         if (Object.keys(prefs.offsets??{}).length && prefs.offsets?.[id]===undefined)
-          error('Audio route changed. Check the timing offset in Practice settings.')
+          error(routeWarning)
+        else clearRouteWarning()
         device=id
       }
       resetCalibration()
@@ -502,6 +505,7 @@ async function start() {
     prefs.concert = input('concert').valueAsNumber
     prefs.threshold = input('tolerance').valueAsNumber
     prefs.offsets = {...prefs.offsets,[device]:input('delay').valueAsNumber}
+    clearRouteWarning()
     resetCalibration()
     resetSession()
     save()

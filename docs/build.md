@@ -47,6 +47,6 @@ Start with `make test` and `make verify-browser`. The latter includes a real-tim
 
 ### Installed component on macOS
 
-After `make install`, run `make validate verify-audio verify-editor` to check registration, signal integrity, timing and the embedded editor. The optional `make verify-pedals` needs the three [local KVDB Audio effects](logic-setup.md#optional-kvdb-audio-pedals).
+After `make install`, run `make validate verify-audio verify-editor` to check registration, signal integrity, timing and the embedded editor. Run `make verify-soak` for an offline hour through the installed component with the editor closed. It processes 30 minutes each of mono and stereo at 48 kHz with 512-frame buffers, compares every sample, and reports render times and memory footprint. The optional `make verify-pedals` needs the three [local KVDB Audio effects](logic-setup.md#optional-kvdb-audio-pedals).
 
 To prepare a preset from an explicitly chosen file, use `tools/logic-preset content/working/example.gp`. This writes `content/example.aupreset` and registers that file’s path under its fingerprint in the user’s TornadoTrainer Application Support folder. It refuses to overwrite a preset or redirect a different link. Keep the score in place. The preset stores a reference to the local revision. To list it in Logic, place a copy under `~/Library/Audio/Presets/KVDB Audio/Tornado Trainer/`. Use `make verify-preset PRESET="content/example.aupreset"` to check recall by the installed AU with the editor open and after reopening.

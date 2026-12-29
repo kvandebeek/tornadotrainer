@@ -75,10 +75,28 @@ The browser route tests use a synthetic input and simulated selectable devices. 
 
 ### Real-time playback and final regression pass
 
-The final suite covered 46 core cases, two history cases, 53 UI tests and 16 tool tests. These include multi-tie finger propagation, pinch harmonics, muted notes, pre-bends and releases. The tracker test checks each packet against its workplan and requires a follow-up for every open packet. Chrome rendered the tracker at 390 and 1,280 pixels without page overflow.
+The final suite covered 46 core cases, two history cases, 55 UI tests and 16 tool tests. These include multi-tie finger propagation, pinch harmonics, muted notes, pre-bends and releases. The tracker test checks each packet against its workplan and requires a follow-up for every open packet. Chrome rendered the tracker at 390 and 1,280 pixels without page overflow.
 
 A separate muted Chrome check ran the real transport without supplying detector events. It followed the cursor once per animation frame and compared the playback sequence with the expanded score. The four-bar exercise took 6.010 s against 6.000 s expected. The repeat across the meter and tempo change took 9.310 s against 9.300 s. Two complete runs of the private score took 63.192 and 63.174 s against 63.158 s. Neither run showed a hidden or off-screen cursor in any sampled frame. The second pass covered all 50 bars and 3,790 frames, with a 16.8 ms p95 frame interval and 11,954 pixels of scrolling. These results include display scheduling and startup. They do not measure analog output latency.
 
-On the final score replay, the 100 automated jumps measured 10 ms p95. Updating all 404 feedback markers took 1.10 ms p95 and 2.10 ms maximum per redraw. The backing tests again matched the selected boundaries to one sample. The local snapshot passed all 26 checksum entries and the active Logic project data matched its saved snapshot. See [extended checks](build.md#repeat-the-extended-checks) to repeat the automated portions.
+Across the last two score replays, the 100 automated jumps measured 10 ms and 8 ms p95. Updating all 404 feedback markers took 1.10 ms p95 and 2.10 ms maximum per redraw. The backing tests again matched the selected boundaries to one sample. The local snapshot passed all 26 checksum entries and the active Logic project data matched its saved snapshot. See [extended checks](build.md#repeat-the-extended-checks) to repeat the automated portions.
 
 The last release benchmark used 0.61–0.73% of audio duration for detector processing across 44.1–192 kHz. At 48 kHz, the 128-frame callbacks took 40.8 µs p99 and 50.7 µs maximum with 2,667 µs available. All 1,000,000 queue items arrived in order in both the optimized and instrumented runs. Neither sanitizer reported an error.
+
+### Calibration across page reloads
+
+A second Chrome run used the browser’s built-in virtual audio devices and its own capture and output APIs. In the previous build a +27 ms correction became zero after a reload. Chrome replaced the group IDs even though the device IDs stayed the same. The trainer now uses the group only to identify a default route within a device list when there is a unique match. New keys keep hardware names out of the saved settings and history.
+
+The regression test retained +27 ms on the initial route, started a different input at zero, restored the original offset, saved −12 ms for a second playback device, reloaded again and recalled both corrections independently. It passed three consecutive runs. Unit tests cover rotated groups, a change of default output, identical device names, sample rate and input channel. These virtual devices exercise Chrome’s routing and storage behavior. The Scarlett and Mac headphone connection still needs a playing check.
+
+### Installed Audio Unit endurance
+
+`make verify-soak` exercised a registered component through AudioToolbox without an editor, audio device or reader draining the event queues. Each run rendered 30 minutes of mono and 30 minutes of stereo at 48 kHz with 512-frame buffers. The signal combined repeated synthetic bursts, short gaps and a distinct second channel. Over three runs, every one of the 777,600,000 samples matched bit for bit across 1,012,500 renders. The component reported zero added latency.
+
+| Offline run | Mono p99 / max | Stereo p99 / max | Renders over 10.67 ms |
+| --- | ---: | ---: | ---: |
+| Alongside browser tests | 0.188 / 20.781 ms | 0.189 / 4.217 ms | 1 |
+| First repeat | 0.118 / 3.145 ms | 0.117 / 2.274 ms | 0 |
+| Second repeat | 0.115 / 1.448 ms | 0.117 / 1.740 ms | 0 |
+
+Elapsed time includes the host wrapper and scheduling. Test signal generation and the final memory comparison are outside the timer. The first outlier was not instrumented for thread CPU, so its cause is unknown. The repeat runs also sampled thread CPU, which peaked at 0.312 ms per render. The test process footprint at the end of each half hour was within 0.02 MiB of the reading one minute into that half. This is a spot check of memory usage. Offline execution does not predict every live Logic deadline or measure the hardware round trip.

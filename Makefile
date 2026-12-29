@@ -45,16 +45,19 @@ install: build
 validate:
 	auval -v aufx TnTr Kvda
 
-.PHONY: verify-audio verify-pedals
+.PHONY: verify-audio verify-pedals verify-soak
 verify-audio: $(BUILD_DIR)/verify-audio
 	"$(BUILD_DIR)/verify-audio"
 
 verify-pedals: $(BUILD_DIR)/verify-audio
 	"$(BUILD_DIR)/verify-audio" --pedals
 
+verify-soak: $(BUILD_DIR)/verify-audio
+	"$(BUILD_DIR)/verify-audio" --soak
+
 $(BUILD_DIR)/verify-audio: plugin/tests/InstalledAU.cpp
 	mkdir -p "$(BUILD_DIR)"
-	xcrun clang++ -std=c++20 -framework AudioToolbox plugin/tests/InstalledAU.cpp -o "$@"
+	xcrun clang++ -std=c++20 -O2 -framework AudioToolbox plugin/tests/InstalledAU.cpp -o "$@"
 
 .PHONY: verify-editor verify-editor-score verify-preset
 verify-editor: $(BUILD_DIR)/verify-editor
@@ -84,6 +87,7 @@ ui/public/detector.wasm: plugin/DetectorApi.cpp plugin/core/Notes.h plugin/core/
 .PHONY: verify-browser
 verify-browser: wasm ui-build native-test
 	cd ui && node tests/monitor.mjs
+	cd ui && node tests/routes.mjs
 	cd ui && node tests/check-score.mjs
 	cd ui && TRAINER_SCORE=../fixtures/tempo-change.alphatex node tests/check-score.mjs
 	cd ui && TRAINER_SCORE=../fixtures/tempo-change.alphatex node tests/playback.mjs
