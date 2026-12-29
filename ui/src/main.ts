@@ -409,7 +409,7 @@ async function start() {
       clock?.stop()
       if (id!=='Browser') {
         if (Object.keys(prefs.offsets??{}).length && prefs.offsets?.[id]===undefined)
-          error('Audio input changed. Check the timing offset in Practice settings.')
+          error('Audio route changed. Check the timing offset in Practice settings.')
         device=id
       }
       resetCalibration()
@@ -548,7 +548,13 @@ async function start() {
   }
   el('plus').onclick = () => { changeZoom(25); save() }
   el('minus').onclick = () => { changeZoom(-25); save() }
-  el('play').onclick = () => clock?.playing ? clock.stop() : clock?.play(when(),audio?.countIn)
+  el('play').onclick = async () => {
+    if (clock?.playing) return clock.stop()
+    // An active capture already has a confirmed route. Start synchronously
+    // on that clock so a calibration click uses the same audio quantum.
+    if ((audio?.active || await audio?.preparePlayback()) && !clock?.playing && !button('play').disabled)
+      clock?.play(when(),audio?.countIn)
+  }
   select('ratio').onchange = () => {
     const bpm = (study.score.tempo||120)*Number(select('ratio').value)/100
     if (!bpm) return

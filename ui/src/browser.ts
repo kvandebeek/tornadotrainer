@@ -1,6 +1,6 @@
 import { Backing } from './backing'
 import { defaults, type Tone } from './amp'
-import { click, Guitar, type Pulse } from './input'
+import { canRoute, click, connectOutput, Guitar, type Pulse } from './input'
 import { el, show } from './panel'
 import { cabinetFile, numberIn } from './persist'
 import type { Frame } from './bridge'
@@ -17,6 +17,7 @@ export class BrowserAudio {
   private settings = {...defaults}
   private current?: Pulse
   private clickClock?: AudioContext
+  private starting?: Promise<void>
   private scheduled = new Map<number, OscillatorNode>()
   private previous = 0
   private lastBpm = 0
@@ -71,7 +72,11 @@ export class BrowserAudio {
     }
     const stop = (why='Input off · monitor muted')=>{
       this.guitar.close()
+      this.backing.stop()
       this.clearClicks()
+      void this.clickClock?.close()
+      this.clickClock=undefined
+      this.starting=undefined
       this.loading=false
       this.current=undefined
       input('monitor').checked=false
@@ -92,7 +97,8 @@ export class BrowserAudio {
       show('audio-state','Waiting for input…')
       try {
         const channel=+select('channel').value
-        const ready=await this.guitar.open(select('device').value,channel,data=>{
+        const sink=select('output').value
+        const ready=await this.guitar.open(select('device').value,channel,sink,data=>{
           if (data.elapsed!==undefined && data.elapsed<(this.current?.elapsed??0)) return
           this.current=data
           if(data.elapsed!==undefined) pulse(data.elapsed)
@@ -100,7 +106,13 @@ export class BrowserAudio {
         },stop)
         if(!ready) return
         this.loading=false
-        const {ctx,settings:s,devices,output}=ready
+        const {ctx,settings:s,devices,outputs,output}=ready
+        const playback=select('output')
+        const choices=outputs.filter(d=>d.deviceId && d.deviceId!=='default')
+        playback.replaceChildren(new Option('System default',''),
+          ...choices.map((d,i)=>new Option(d.label||'Output '+(i+1),d.deviceId)))
+        playback.value=sink
+        playback.disabled=!canRoute(ctx) || !choices.length
         const name = devices.find(d=>d.deviceId===s.deviceId)?.label ?? 'Guitar'
         select('device').replaceChildren(...devices.map((d,i)=>new Option(d.label||'Input '+(i+1),d.deviceId)))
         select('device').value=s.deviceId??''
@@ -120,23 +132,28 @@ export class BrowserAudio {
         el('effects').hidden=false
         this.updateAmp()
         reset('Browser '+(s.deviceId||'default')+' / '+ctx.sampleRate+' / '+channel+
-          (output?.groupId?' / output '+output.groupId:''))
+          (output?.groupId||sink?' / output '+(output?.groupId||sink):''))
         this.restoreCaptures()
       } catch (e) { stop(e instanceof Error ? e.message+' · Retry with Start input' : 'Input failed · Retry') }
     }
     el('listen').onclick=()=>this.active || this.loading ? stop() : void start()
     for(const key of ['device','channel']) select(key).onchange=()=>{ if(this.active||this.loading) void start() }
+    select('output').onchange=()=>{
+      if(this.active||this.loading) void start()
+      else stop()
+    }
     // Never let an unexpected headphone unplug silently switch a live
     // monitoring path to the Mac speakers.
     navigator.mediaDevices?.addEventListener('devicechange',()=>{
-      if(this.active) stop('Audio route changed. Check headphones and restart input.')
+      if(this.active || this.clickClock)
+        stop('Audio route changed. Check headphones and restart input.')
     })
     input('monitor').onchange=()=>this.updateAmp()
     for(const key of ['click','count-in']) input(key).onchange=()=>{
-      if(input(key).checked) this.enableClicks()
+      if(input(key).checked) void this.preparePlayback()
       else this.clearClicks()
     }
-    window.addEventListener('pagehide',()=>{stop(); void this.clickClock?.close()})
+    window.addEventListener('pagehide',()=>stop())
     el('ir-open').onclick=()=>input('ir-file').click()
     input('ir-file').onchange=async()=>{
       const file=input('ir-file').files?.[0]
@@ -199,9 +216,24 @@ export class BrowserAudio {
       (names.length?' · '+names.join(' · '):' · Selected IR files are kept in this browser.'))
   }
 
-  private enableClicks() {
-    if(!this.active) this.clickClock ??= new AudioContext({latencyHint:'interactive'})
-    void this.clickClock?.resume()
+  async preparePlayback() {
+    if(this.loading) return false
+    if(this.active || !(this.backing.selected || input('click').checked || input('count-in').checked))
+      return true
+    const ctx=this.clickClock ??= new AudioContext({latencyHint:'interactive'})
+    try {
+      await (this.starting ??= connectOutput(ctx,select('output').value))
+      return ctx===this.clickClock
+    } catch (e) {
+      if(ctx===this.clickClock) {
+        void ctx.close()
+        this.clickClock=undefined
+        show('audio-state',e instanceof Error ? e.message : 'Check the playback device.')
+      }
+      return false
+    } finally {
+      if(ctx===this.clickClock || !this.clickClock) this.starting=undefined
+    }
   }
 
   private clearClicks() {
@@ -210,12 +242,11 @@ export class BrowserAudio {
   }
 
   get countIn() {
-    if (this.backing.selected || input('click').checked || input('count-in').checked) this.enableClicks()
     return input('count-in').checked?4:0
   }
 
   frame(f:Frame) {
-    const ctx=this.guitar.context ?? this.clickClock
+    const ctx=this.active ? this.guitar.context : this.starting ? undefined : this.clickClock
     if(this.current && f.elapsed===undefined) Object.assign(f,this.current)
     this.backing.follow(f,ctx)
     if(!ctx || !f.bpm || f.ppq===undefined) return

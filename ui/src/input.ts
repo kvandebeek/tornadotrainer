@@ -12,6 +12,25 @@ async function withTimeout(task:Promise<void>) {
 }
 
 export type Pulse = Pick<Frame,'elapsed'|'peak'|'frequency'|'notes'>
+
+export function canRoute(ctx:AudioContext): ctx is AudioContext & {
+  setSinkId: (id:string)=>Promise<void>, readonly sinkId:unknown
+} {
+  return 'setSinkId' in ctx && typeof ctx.setSinkId==='function'
+}
+
+// Keep the initial graph silent until Chrome confirms the requested route.
+// Changing the system output would affect every app on the Mac.
+export async function connectOutput(ctx:AudioContext, id:string) {
+  if (id) {
+    if (!canRoute(ctx)) throw Error('Use the system output in this browser.')
+    try { await ctx.setSinkId(id) }
+    catch { throw Error('Playback device unavailable. Check headphones or choose another output.') }
+    if (ctx.sinkId !== id) throw Error('Playback device changed. Choose the output again.')
+  }
+  await ctx.resume()
+}
+
 export class Guitar {
   context?: AudioContext
   private stream?: MediaStream
@@ -29,12 +48,12 @@ export class Guitar {
     this.context = this.amp = this.stream = undefined
   }
 
-  async open(id:string, channel:number, pulse:(data:Pulse)=>void, lost:(reason:string)=>void) {
+  async open(id:string, channel:number, sink:string, pulse:(data:Pulse)=>void, lost:(reason:string)=>void) {
     this.close()
     const token = this.serial
     try {
       const ctx = this.context = new AudioContext({latencyHint:'interactive'})
-      await ctx.resume()
+      await connectOutput(ctx,sink)
       if (token!==this.serial) return
       const audio={
         deviceId:id ? {exact:id} : undefined,channelCount:{ideal:Math.max(2,channel+1)},
@@ -66,8 +85,10 @@ export class Guitar {
       node.onprocessorerror=()=>stop('Input analysis stopped. Restart input to retry.')
       node.port.onmessage=({data})=>{ if(token===this.serial && !data.ready) pulse(data) }
       node.port.postMessage(module)
-      return {devices:devices.filter(d=>d.kind==='audioinput'),settings,ctx,
-        output:devices.find(d=>d.kind==='audiooutput' && d.deviceId==='default')}
+      const outputs=devices.filter(d=>d.kind==='audiooutput')
+      const output=outputs.find(d=>d.deviceId===(sink||'default'))
+      if(sink && !output) throw Error('Playback device disappeared. Check the output.')
+      return {devices:devices.filter(d=>d.kind==='audioinput'),settings,ctx,outputs,output}
     } catch (e) {
       if(token!==this.serial) return
       this.close()

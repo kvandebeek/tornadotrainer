@@ -128,7 +128,7 @@ summary span { color: var(--muted); font-weight: 430; margin-left: 10px }
 .options .check { display:flex; gap:7px; align-items:center; min-height:32px }
 .options input[type=checkbox] { accent-color:var(--orange); min-height:0; margin:0; padding:0 }
 .options input[type=range] { width:110px; accent-color:var(--orange); padding:0 }
-#device { max-width:min(310px,78vw) }
+#device, #output { max-width:min(260px,72vw) }
 #effects .options { padding:10px 0; border-top:1px solid var(--edge) }
 #web-reading { color:var(--green) }
 #web-reading.clipped { color:var(--coral) }

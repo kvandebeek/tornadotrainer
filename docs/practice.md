@@ -8,7 +8,7 @@ Open **Practice settings** and enter concert A in Hz. The default is 440. Set a 
 
 For the guided test, start playback in 4/4 with the click on, no cycle and a steady tempo of 60–150 BPM. Leave at least 14 quarter notes before the end. In the AU, turn on Logic’s metronome. Select **Calibrate**, wait for the indicated beat, then play eight short muted strikes, one per click. Check the proposed median and the spread from the earliest to the latest. Adjust the proposal or retry. **Accept** applies it and **Cancel** retains the old value. Missed or doubled clicks invalidate the proposal. Testing your own playing also measures any tendency to rush or drag.
 
-The AU keys the correction by host sample rate and maximum block size. Logic does not identify the physical interface through this bridge. Repeat the test after changing the device or signal path. Chrome separates inputs by reported device, channel and sample rate.
+The AU keys the correction by host sample rate and maximum block size. Logic does not identify the physical interface through this bridge. Repeat the test after changing the device or signal path. Chrome separates inputs by reported device, channel, sample rate and available output identity.
 
 ## Read the feedback
 

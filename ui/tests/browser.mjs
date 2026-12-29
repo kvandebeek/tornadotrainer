@@ -26,6 +26,12 @@ async function open() {
     const Native = window.AudioContext
     window.AudioContext=class extends Native {
       constructor(...args){ super(...args); window.ctx=this }
+      async setSinkId(id) {
+        if(id==='unplugged') throw new DOMException('Disconnected','NotFoundError')
+        if(id==='pending') await new Promise(resolve=>window.releaseSink=resolve)
+        this.route=id
+      }
+      get sinkId() { return this.route||'' }
       createBufferSource(){
         const src=super.createBufferSource(), start=src.start.bind(src)
         src.start=(time,offset)=>{
@@ -49,7 +55,10 @@ async function open() {
     }
     navigator.mediaDevices.enumerateDevices=async()=>[
       {deviceId:'mock',kind:'audioinput',label:'Synthetic'},
-      {deviceId:'default',kind:'audiooutput',label:'Mac headphones',groupId:'jack'}]
+      {deviceId:'default',kind:'audiooutput',label:'Mac headphones',groupId:'jack'},
+      {deviceId:'jack',kind:'audiooutput',label:'External Headphones',groupId:'jack'},
+      {deviceId:'pending',kind:'audiooutput',label:'Slow output',groupId:'other'},
+      {deviceId:'unplugged',kind:'audiooutput',label:'Unavailable output',groupId:'gone'}]
   })
   await page.goto(url)
   await page.waitForSelector('#trainer:not([inert]) #focus-note:visible')
@@ -161,6 +170,46 @@ async function input() {
   assert(!await p.isChecked('#monitor'))
   await p.close()
   console.log('Input permission, retry, channel change, muted monitoring, disconnect and amp restore passed')
+}
+
+async function playbackDevices() {
+  const p=await open()
+  await p.click('#audio summary')
+  assert(await p.isDisabled('#output'))
+  await start(p)
+  await p.click('#monitor')
+  await p.selectOption('#output','jack')
+  await p.waitForFunction(()=>document.getElementById('audio-note').textContent.includes('External Headphones'))
+  assert.equal(await p.evaluate(()=>ctx.sinkId),'jack')
+  assert(!await p.isChecked('#monitor'))
+  const live=()=>p.evaluate(()=>streams.flatMap(s=>s.getTracks()).filter(t=>t.readyState==='live').length)
+  assert.equal(await live(),1)
+  await p.selectOption('#output','unplugged')
+  await p.waitForFunction(()=>document.getElementById('audio-state').textContent.includes('Playback device unavailable'))
+  assert.equal(await live(),0)
+  assert(await p.isDisabled('#monitor'))
+  await p.click('#click')
+  await p.click('#play')
+  assert.equal(await p.getAttribute('#play','aria-label'),'Play')
+  await p.selectOption('#output','pending')
+  await p.click('#play')
+  await p.waitForFunction(()=>!!window.releaseSink)
+  await p.selectOption('#output','jack')
+  await p.evaluate(()=>releaseSink())
+  assert.equal(await p.getAttribute('#play','aria-label'),'Play')
+  await p.click('#play')
+  await p.waitForFunction(()=>document.getElementById('play').getAttribute('aria-label')==='Pause')
+  assert.equal(await p.evaluate(()=>ctx.sinkId),'jack')
+  assert.equal(await live(),0)
+  await p.evaluate(()=>navigator.mediaDevices.dispatchEvent(new Event('devicechange')))
+  await p.waitForFunction(()=>ctx.state==='closed')
+  assert.equal(await p.getAttribute('#play','aria-label'),'Play')
+  await p.selectOption('#output','')
+  await start(p)
+  assert.equal(await live(),1)
+  assert.equal(await p.evaluate(()=>ctx.sinkId),'')
+  await p.close()
+  console.log('Split input/output, silent reconnect, missing output, superseded route and playback-only disconnect passed')
 }
 
 async function relink(){
@@ -388,6 +437,7 @@ try {
   await slowSelection()
   await files()
   await input()
+  await playbackDevices()
   await backing()
   await calibrate()
   for(const speed of [100,60]) await practice(speed)

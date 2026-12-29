@@ -68,3 +68,7 @@ The provisional local snapshot passed its SHA-256 manifest and re-opened in mute
 ### Optional pedal integration
 
 `make verify-pedals` checked the registered Chainsaw Drive, Metal Contour and Black Choir effects under AudioToolbox. Each effect ran with and without the installed trainer in front of it. The 18 comparisons combined three effects, mono and stereo, and 44.1, 48 and 96 kHz. Callbacks cycled through seven sizes from 1 to 1,024 frames. All 3,400,164 output samples were bit-identical across the two paths. The harness also rejects a silent, non-finite or unchanged pedal output. This signal test leaves the record-enabled Logic listening check open.
+
+### Separate Chrome playback
+
+The browser route tests use a synthetic input and simulated selectable devices. They verified switching the playback sink while monitored, reconnecting muted, keeping the route for click-only playback, rejecting a missing output and cancelling an older pending device request. Unplug simulation stopped both playback and capture. The real Chrome sink API separately rejected an unavailable device on an unconnected graph. The first asynchronous playback change interfered with immediate calibration. Restoring synchronous play on the already connected capture clock fixed that regression. Eight-click calibration, signed timing offsets, both synthetic passes and the private score replay then passed again.

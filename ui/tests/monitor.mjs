@@ -12,6 +12,16 @@ try {
   const errors=[]
   page.on('pageerror',err=>errors.push(err.message))
   await page.goto(server.resolvedUrls.local[0])
+  // Use Chrome's own sink API for a real failure, independent of the
+  // simulated route changes in browser.mjs. Never route a signal to it.
+  const unavailable=await page.evaluate(async()=>{
+    const { connectOutput }=await import('/src/input.ts')
+    const ctx=new AudioContext({sinkId:{type:'none'}})
+    try { await connectOutput(ctx,'tornado-test-unavailable') }
+    catch(e) { return e.message }
+    finally { await ctx.close() }
+  })
+  assert.match(unavailable,/Playback device unavailable|Use the system output/)
   const result=await page.evaluate(async()=>{
     const { Amp,defaults }=await import('/src/amp.ts')
     const rate=48000
