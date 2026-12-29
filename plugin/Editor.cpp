@@ -1,6 +1,6 @@
 #include "Processor.h"
 #include "History.h"
-#include <juce_cryptography/juce_cryptography.h>
+#include "ScoreLinks.h"
 #include <juce_gui_extra/juce_gui_extra.h>
 #include <BinaryData.h>
 
@@ -117,40 +117,17 @@ private:
         auto* object = data.getDynamicObject();
         object->setProperty("width", getWidth());
         object->setProperty("height", getHeight());
-        if (pendingRevision.isNotEmpty() && data["revision"].toString() == pendingRevision)
-        {
-            object->setProperty("path", pendingPath);
-            const auto links = tornado::library().getChildFile("links");
-            if (links.createDirectory().failed() || !links.getChildFile(pendingRevision).replaceWithText(pendingPath))
-                warn("Tab opened. Automatic relinking is unavailable.");
-            pendingRevision.clear();
-        }
-        else if (data["revision"].toString().length() == 64)
-            object->setProperty("path", trainer.preferences()["path"]);
-        else object->removeProperty("path");
+        if (!scores.confirm(data, trainer.preferences()))
+            warn("Tab opened. Automatic relinking is unavailable.");
         trainer.savePreferences(data);
     }
 
     void warn(const juce::String& text) { view.emitEventIfBrowserIsVisible("warning", text); }
 
-    void loadFile(const juce::File& file, bool restore, const juce::String& known = {})
+    void deliver(const tornado::ScoreLinks::Result& result)
     {
-        using namespace juce;
-        MemoryBlock data;
-        if (!file.existsAsFile() || file.getSize() > 10 * 1024 * 1024 || !file.loadFileAsData(data)
-            || !data.getSize() || data.getSize() > 10 * 1024 * 1024)
-            return warn("Tab missing, unreadable or larger than 10 MB. Use Open tab to locate it.");
-        const auto revision = SHA256(data).toHexString();
-        if (restore && revision != known)
-            return warn("Tab changed on disk. Use Open tab to review the new track and range.");
-        pendingRevision = revision;
-        pendingPath = file.getFullPathName();
-        DynamicObject::Ptr payload = new DynamicObject();
-        payload->setProperty("name", file.getFileName());
-        payload->setProperty("bytes", Base64::toBase64(data.getData(), data.getSize()));
-        payload->setProperty("revision", revision);
-        payload->setProperty("restore", restore);
-        view.emitEventIfBrowserIsVisible("tab", payload.get());
+        if (result.warning.isNotEmpty()) warn(result.warning);
+        else if (result.tab.isObject()) view.emitEventIfBrowserIsVisible("tab", result.tab);
     }
 
     void choose()
@@ -164,7 +141,7 @@ private:
                 if (!safe) return;
                 const auto file = dialog.getResult();
                 safe->chooser.reset();
-                if (file != File()) safe->loadFile(file, false);
+                safe->deliver(safe->scores.select(file, safe->trainer.preferences()["revision"].toString()));
             });
     }
 
@@ -173,14 +150,7 @@ private:
         const auto data = trainer.preferences();
         view.emitEventIfBrowserIsVisible("preferences", data.isObject() ? data : juce::var(new juce::DynamicObject()));
         view.emitEventIfBrowserIsVisible("history", tornado::history(logFile));
-        const auto revision = data["revision"].toString();
-        // An imported project cannot authorize reading arbitrary local files.
-        // Look up only links approved on this Mac via the native chooser.
-        if (revision.length() != 64 || !revision.containsOnly("0123456789abcdef")) return;
-        const auto path = tornado::library().getChildFile("links").getChildFile(revision).loadFileAsString();
-        if (!juce::File::isAbsolutePath(path))
-            return warn("Locate the saved score with Open tab to resume practice.");
-        loadFile(juce::File(path), true, revision);
+        deliver(scores.restore(data["revision"].toString()));
     }
 
     void timerCallback() override
@@ -222,7 +192,7 @@ private:
     tornado::Transport& transport;
     bool initialised = false;
     const juce::File logFile = tornado::library().getChildFile("log.json");
-    juce::String pendingPath, pendingRevision;
+    tornado::ScoreLinks scores { tornado::library().getChildFile("links") };
     std::unique_ptr<juce::FileChooser> chooser;
     bool fresh = true, ready = false;
     uint64_t sent = 0;

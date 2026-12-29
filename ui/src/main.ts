@@ -349,10 +349,10 @@ async function start() {
     el('reset').hidden = !blocked
     changeZoom(numberIn(prefs.zoom,75,175,100)-zoom)
   }
-  function openTab(tab: StoredTab, restoring = false) {
+  function openTab(tab: StoredTab, restoring = false, reviewChange = false) {
     try {
       const next = readScore(tab.bytes,tab.name)
-      const changed = blocked && prefs.revision!==tab.revision && !prefs.scores?.[tab.revision]
+      const changed = reviewChange || (blocked && prefs.revision!==tab.revision && !prefs.scores?.[tab.revision])
       blocked = false
       source=tab
       revision = tab.revision
@@ -372,7 +372,7 @@ async function start() {
     host.addEventListener('warning',error)
     host.addEventListener('tab',data => {
       const bytes = Uint8Array.from(atob(data.bytes),c=>c.charCodeAt(0))
-      openTab({...data,bytes},data.restore)
+      openTab({...data,bytes},data.restore,data.review)
     })
     host.addEventListener('history',data=>{
       if (!validLog(data)) {

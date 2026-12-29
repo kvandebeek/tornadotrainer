@@ -78,3 +78,11 @@ Speeds are `slow`, `medium` and `full`. Roles are `tune` and `validation`. Fract
 The closest onset within ±20 ms of each label wins, with shared boundaries assigned to the later label. A wrong pitch beyond half a semitone is counted separately from a missing onset. Precision is correct matches divided by detections. Recall is correct matches divided by labels. Median absolute timing error includes wrong-pitch matches. A missing denominator gives no estimate. These diagnostics are separate from practice history.
 
 On 29 December the six real-take groups were skipped because no labelled guitar recordings were available. The command was tested using temporary single-tone WAV files.
+
+### Follow-up on 29 December 2026
+
+Logic reported that it was falling back to the Scarlett 4i4 USB for this session. The isolated test project had Stereo Out muted and input monitoring off. The AU showed idle with no active region. With a quiet ten-second 220 Hz region on the mono channel it showed A3 at zero cents around −58 dB, 120 BPM (75% of the exercise), 4/4 and the four-bar cycle from 0 to 16 QN. The note, neck and hand moved together. A cycle of sustained tone without new attacks correctly showed 30 missed targets. The synthetic result was kept out of the player's history.
+
+Stopping cleared the active fret, position, level and tempo. With cycle off, Logic set to 112 BPM and the playhead moved manually to bar 3 beat 1, the AU showed ≈03.01, 112 BPM and 70%. It excluded the partial start from scoring. The ≈ identifies the estimate when the host omits the absolute bar number. The direct tempo change does not test Varispeed or meter transitions. The test project was closed without saving the temporary edits.
+
+The installed AU also followed a long local score in the separate WebKit host. Its test injects the picker result and uses real processor callbacks. The native picker inside Logic, scrolling a long file in that host, imported MIDI alignment, Varispeed timing and the live dry/bypass comparison still need a session check.

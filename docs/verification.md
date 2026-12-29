@@ -36,3 +36,9 @@ A later Chrome run found a decaying bend that split into two attacks on 56 of th
 The Chrome tests put different tones on two synthetic channels, check the selected channel at the detector, simulate a route change, verify muted reconnection, and reload or forget local captures. An offline Chrome audio context checks the actual monitor graph. The A, B and midpoint impulse outputs matched the decoded samples with zero measured error. During 150 changes one render quantum apart, including ten replacements, the maximum adjacent change on the constant test input was 0.000571 and the peak was 0.1251 or less. Slow reads, failed replacements, mute, low gain and high gain are covered. These measurements do not establish the subjective quality of a cabinet or headphones.
 
 `make devices` confirmed separate Core Audio input and output routes. Live monitoring was left off. See the [browser setup](browser-setup.md) for the observed configuration and [local validation procedure](logic-setup.md) for the missing recordings.
+
+### Installed editor and file handling
+
+The [Logic follow-up](logic-setup.md#follow-up-on-29-december-2026) exercised cycle playback, stop, a manual jump and two project tempos. The embedded editor then passed 100 jumps on a private long score in a separate Audio Unit host. Its viewport scrolled up to 12,047 pixels and returned to the beginning. All jumps showed the expected finger and a visible cursor. The original short study passed eight jumps.
+
+Native tests exercise the local file registry with temporary files. They cover unapproved paths, empty input, cancelled selection, restore, moving a file, changing its contents and retaining links when a parse fails. The simulated host in Chrome verifies cancellation, rejection and the review required before scoring an in-place edit. Only the matching revision accepted by the editor gets a new automatic link.

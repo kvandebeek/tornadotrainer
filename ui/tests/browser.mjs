@@ -163,6 +163,53 @@ async function input() {
   console.log('Input permission, retry, channel change, muted monitoring, disconnect and amp restore passed')
 }
 
+async function relink(){
+  const p=await browser.newPage()
+  p.on('pageerror',err=>errors.push(err.message))
+  await p.addInitScript(()=>{
+    window.handlers={}
+    window.sent=[]
+    window.__JUCE__={backend:{
+      addEventListener(name,fn){handlers[name]=fn},
+      emitEvent(name,data){
+        sent.push({name,data})
+        if(name==='ready') {
+          handlers.preferences({revision:'a'.repeat(64)})
+          handlers.history([])
+          handlers.warning('Locate the saved score with Open tab to resume practice.')
+        }
+      }
+    }}
+  })
+  await p.goto(url)
+  await p.waitForSelector('#error:visible')
+  assert.match(await p.innerText('#error'),/Locate/)
+  const accepted=()=>p.evaluate(()=>sent.filter(x=>x.name==='save').map(x=>x.data.revision))
+  await p.click('#open')
+  assert.equal(await p.evaluate(()=>sent.at(-1).name),'openTab')
+  // A cancelled chooser has no tab payload.
+  assert.deepEqual(await accepted(),[])
+  const offer=async(name,text,revision,review=false)=>p.evaluate(payload=>handlers.tab(payload),
+    {name,bytes:Buffer.from(text).toString('base64'),revision:revision.repeat(64),review})
+  const tex=String.raw`\title "Relink" \tempo 110 . :1 2.2`
+  await offer('moved.tex',tex,'a')
+  assert.equal(await p.innerText('#title'),'Relink')
+  assert.deepEqual(await accepted(),['a'.repeat(64)])
+  await offer('invalid.gp','bad input','b')
+  assert.match(await p.innerText('#error'),/previous score/)
+  assert.equal(await p.innerText('#title'),'Relink')
+  assert.equal((await accepted()).length,1)
+  await offer('moved.tex',tex.replace('Relink','Changed'),'c',true)
+  assert.match(await p.innerText('#error'),/Confirm/)
+  await p.click('#plus')
+  assert.equal((await accepted()).length,1)
+  await p.click('#apply')
+  assert.equal((await accepted()).at(-1),'c'.repeat(64))
+  assert.equal(await p.innerText('#title'),'Changed')
+  await p.close()
+  console.log('Simulated AU bridge · missing, cancelled, moved, corrupt and edited tabs passed')
+}
+
 async function files() {
   const p=await open()
   const file={name:'test.tex',mimeType:'text/plain',buffer:Buffer.from(String.raw`\title "Test tab" \tempo 110 . \ro \rc 2 :1 2.2`)}
@@ -297,6 +344,7 @@ async function practice(speed) {
 }
 
 try {
+  await relink()
   await files()
   await input()
   await backing()

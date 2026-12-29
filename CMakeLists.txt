@@ -49,5 +49,5 @@ target_link_libraries(detect_wav PRIVATE juce::juce_audio_formats)
 
 add_executable(history_tests plugin/tests/HistoryTests.cpp)
 target_compile_definitions(history_tests PRIVATE JUCE_USE_CURL=0)
-target_link_libraries(history_tests PRIVATE Catch2::Catch2WithMain juce::juce_core)
+target_link_libraries(history_tests PRIVATE Catch2::Catch2WithMain juce::juce_cryptography)
 add_test(NAME history COMMAND history_tests)

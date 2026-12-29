@@ -3,6 +3,8 @@
 #import <WebKit/WebKit.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <AudioToolbox/AUCocoaUIView.h>
+#include <algorithm>
+#include <cstring>
 #include <cmath>
 #include <numbers>
 #include <cstdio>
@@ -185,6 +187,65 @@ struct Host
         return result;
     }
 
+    // Exercise the same tab payload as the native picker in an isolated
+    // instance. Keep the host stopped so jumps cannot create practice data.
+    void checkScore()
+    {
+        NSData* data = NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
+        NSDictionary* request = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+        NSArray* jumps = request[@"jumps"];
+        if (!jumps.count || !request[@"tab"]) check(kAudio_ParamError, "read score manifest");
+        render(0,120);
+        open();
+        expect(120);
+        NSData* json = [NSJSONSerialization dataWithJSONObject:request[@"tab"] options:0 error:nil];
+        NSString* message = [NSString stringWithFormat:
+            @"(()=>{const s=atob('%@'); const bytes=Uint8Array.from(s,c=>c.charCodeAt(0));"
+             "window.__JUCE__.backend.emitByBackend('tab',new TextDecoder().decode(bytes));"
+             "return document.getElementById('source').textContent})()",
+            [json base64EncodedStringWithOptions:0]];
+        if (![evaluate(message) containsString:[request[@"tab"][@"revision"] substringToIndex:8]])
+            check(kAudio_ParamError, "installed editor score import");
+        pump(.15);
+        NSString* readout = @"(()=>{const el=id=>document.getElementById(id);"
+            "const v=el('viewport'), b=v.getBoundingClientRect(), c=el('cursor').getBoundingClientRect();"
+            "return [el('first').options.length,el('suggestion').textContent,"
+            "c.height>0 && c.left>=b.left-1 && c.left<b.right,v.scrollLeft,"
+            "el('error').hidden,el('sync').textContent].join('|')})()";
+        double furthest=0;
+        for (NSUInteger i=0; i<jumps.count*2; ++i)
+        {
+            @autoreleasepool {
+                const auto index=i<jumps.count ? i : 2*jumps.count-1-i;
+                NSDictionary* row=jumps[index];
+                // A fresh rendered block after each seek reaches WebKit via
+                // the installed component's normal processor and timer.
+                render([row[@"ppq"] doubleValue], [row[@"bpm"] doubleValue]);
+                NSString* expected=[NSString stringWithFormat:@"%lu|%@|true|",
+                                     (unsigned long)jumps.count,row[@"finger"]];
+                NSString* text=nil;
+                for (int attempt=0; attempt<12; ++attempt)
+                {
+                    pump(.06);
+                    text=evaluate(readout);
+                    if ([text hasPrefix:expected] && [text hasSuffix:@"|true|Stopped"]) break;
+                }
+                if (![text hasPrefix:expected] || ![text hasSuffix:@"|true|Stopped"])
+                {
+                    std::fprintf(stderr,"Cursor check at visit %lu: %s\n",(unsigned long)index+1,text.UTF8String);
+                    check(kAudio_ParamError, "local score cursor or finger guidance");
+                }
+                double offset=[[[text componentsSeparatedByString:@"|"] objectAtIndex:3] doubleValue];
+                furthest=std::max(furthest,offset);
+                if (i==2*jumps.count-1 && furthest>0 && offset>=furthest)
+                    check(kAudio_ParamError,"return to start of tab");
+            }
+        }
+        std::printf("Installed AU: %lu jumps with visible cursor and matching finger, maximum scroll %.0f px\n",
+                    (unsigned long)jumps.count*2,furthest);
+        close();
+    }
+
     void practice()
     {
         // Partial pass only. Exercise the installed audio and browser bridges
@@ -297,6 +358,11 @@ int main(int argc, char** argv)
         const AudioComponentDescription desc { kAudioUnitType_Effect, 'TnTr', 'Kvda', 0, 0 };
         const auto component = AudioComponentFindNext(nullptr, &desc);
         if (!component) check(kAudio_ParamError, "find component");
+        if (argc==2 && std::strcmp(argv[1],"--score")==0)
+        {
+            Host(component).checkScore();
+            return 0;
+        }
         Host a(component), b(component);
         a.render(0, 105);
         b.render(5, 151);

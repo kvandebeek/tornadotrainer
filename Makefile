@@ -51,11 +51,16 @@ verify-audio:
 	xcrun clang++ -std=c++20 -framework AudioToolbox plugin/tests/InstalledAU.cpp -o "$(BUILD_DIR)/verify-audio"
 	"$(BUILD_DIR)/verify-audio"
 
-.PHONY: verify-editor
-verify-editor:
-	mkdir -p "$(BUILD_DIR)"
-	xcrun clang++ -std=c++20 -fobjc-arc -framework AppKit -framework WebKit -framework AudioToolbox plugin/tests/InstalledEditor.mm -o "$(BUILD_DIR)/verify-editor"
+.PHONY: verify-editor verify-editor-score
+verify-editor: $(BUILD_DIR)/verify-editor
 	"$(BUILD_DIR)/verify-editor" "$(BUILD_DIR)/editor.png"
+
+verify-editor-score: deps $(BUILD_DIR)/verify-editor
+	node ui/tests/editor-score.mjs "$(abspath $(SCORE))" | "$(BUILD_DIR)/verify-editor" --score
+
+$(BUILD_DIR)/verify-editor: plugin/tests/InstalledEditor.mm
+	mkdir -p "$(BUILD_DIR)"
+	xcrun clang++ -std=c++20 -fobjc-arc -framework AppKit -framework WebKit -framework AudioToolbox plugin/tests/InstalledEditor.mm -o "$@"
 
 .PHONY: detect-wav
 detect-wav: configure
