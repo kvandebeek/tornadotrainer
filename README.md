@@ -24,10 +24,11 @@ Set the full range under **Practice settings**, then practise one bar or the who
 
 ## Current limits
 
-The cursor follows the first voice of the selected six-string guitar staff. Detection is monophonic. Overlapping notes, fast legato and closely spaced re-picks can produce incorrect feedback. Real dry guitar takes, cabinet listening tests, Varispeed and the song-specific reference review remain open.
+The cursor follows the first voice of the selected six-string guitar staff. Detection is monophonic. Overlapping notes, fast legato and closely spaced re-picks can produce incorrect feedback. The installed AU tracked Logic’s Speed Only at −30% on a constant-tempo project. Real dry guitar takes, headphone latency, cabinet listening and the song-specific reference review remain open.
 
 ## Development
 
+- [Verification log](docs/verification.md) covers correctness, stability, timing and host checks.
 - [Build, tests and local tab comparison](docs/build.md) — `make build` and `make test` work without private content.
 - [Workplan and story index](workplan/README.md) and [progress tracker](work-progress.html) — open the tracker locally in a browser.
 - [Design studies](design/README.md) — the earlier interactive mockups include simulated scoring and sound controls.

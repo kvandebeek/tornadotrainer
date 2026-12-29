@@ -1,5 +1,6 @@
 #include "Processor.h"
 #include "core/Meter.h"
+#include <chrono>
 
 Trainer::Trainer()
     : AudioProcessor(BusesProperties().withInput("Input", juce::AudioChannelSet::stereo(), true)
@@ -27,6 +28,10 @@ bool Trainer::isBusesLayoutSupported(const BusesLayout& layout) const
 void Trainer::processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer&)
 {
     tornado::Position p;
+    // Measure callback delivery before analysis. Logic's Speed Only mode
+    // changes the time taken to render the same number of project samples.
+    p.wall = std::chrono::duration<double, std::milli>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
     if (const auto* host = getPlayHead())
     {
         if (const auto time = host->getPosition())

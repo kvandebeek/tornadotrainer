@@ -9,6 +9,9 @@ export interface Frame extends Position {
   dropped: number
   generation?: number
   elapsed?: number
+  wall?: number
+  // Absent for the browser clock. Null while the AU cannot measure speed.
+  scale?: number | null
   rate?: number
   buffer?: number
   lost?: number

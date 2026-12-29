@@ -106,3 +106,17 @@ test('calibration takes a robust median and rejects missing and doubled clicks',
   expect(calibration(clicks,[...beats,60])).toBeUndefined()
   expect(calibration(clicks,[25,45,...beats.slice(2)])).toBeUndefined()
 })
+
+test('combine measured speed with the corresponding tempo segment and reject interrupted measurements',()=>{
+  for (const interrupted of [false,true]) {
+    const {send} = sequence()
+    send(0,0,'play',[],{scale:null})
+    send(250,.5,'none',[on(1,25)],{scale:.75})
+    send(400,.8,'none',[],{scale:interrupted?null:.75})
+    send(500,1,'none',[on(2,525)],{bpm:96,scale:1})
+    send(1125,0,'wrap',[],{scale:null})
+    const entries=send(1250,.25)
+    if(interrupted) expect(entries).toEqual([])
+    else expect(entries[0]).toMatchObject({clean:true,speed:75})
+  }
+})

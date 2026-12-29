@@ -58,3 +58,9 @@ The local combined Guitar Pro file retains the lead of the solo edition. Both rh
 The muted Chrome test examined the real backing worker's stereo samples. It measured 63.158 s with and without the lead at full speed and 105.263 s at 60% with the lead muted. The peak changed from 0.0441 to 0.0649 when the lead was included at full speed. Length, offsets and loop edges at the first, middle and last bar were accurate to one sample. The shared two-track fixture repeats a meter and tempo change. Its equivalent durations were 9.300 s and 15.500 s.
 
 The installed editor test restored the approved local revision via the AU ClassInfo property while open and after reopening. Logic itself listed the preset, loaded the project score and played the imported regions with output muted. The [Logic guide](logic-setup.md#follow-up-on-29-december-2026) records where the cursor was checked.
+
+### Speed Only and practice credit
+
+The initial real Logic check exposed a discrepancy of 190 BPM reported against about 133 BPM elapsed. The corrected build displayed 133 BPM and 70% in Logic during the same Speed Only check. The installed AU test also paces callbacks at 70% across a nominal 160 BPM and checks the stopped state. The independent dual-tempo test covers 10 seconds at normal rate, 14.286 seconds at 70%, and separate cases for time jitter, offline renders, missing frames, seeks, wraps and uncertain credit.
+
+The provisional local snapshot passed its SHA-256 manifest and re-opened in muted Chrome. After 100 bar jumps the p95 was 15 ms including automation. All 404 reference markers appeared, with 1.20 ms p95 and 2.10 ms maximum measured redraw. The local notes and per-position list explicitly separate proposed fingers from verification. Audio and video review are still outstanding.

@@ -4,6 +4,7 @@
 #import <AudioToolbox/AudioToolbox.h>
 #import <AudioToolbox/AUCocoaUIView.h>
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <cmath>
 #include <numbers>
@@ -273,6 +274,38 @@ struct Host
         pump(.12);
     }
 
+    // Pace the actual AU render calls at 70% while still reporting the
+    // original tempo to the plug-in, as observed in Logic Speed Only.
+    void slowPlayback()
+    {
+        running = false;
+        tone = 0;
+        render(1,160);
+        pump(.1);
+        running = true;
+        const auto start = cursor;
+        const auto began = std::chrono::steady_clock::now();
+        while (cursor-start < 1.65*rate)
+        {
+            double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now()-began).count();
+            if ((cursor-start)/rate > elapsed*.7) { pump(.002); continue; }
+            render(1+(cursor-start)/rate*160/60,160);
+        }
+        pump(.06);
+        NSString* status=evaluate(@"[document.getElementById('tempo').textContent,"
+          "document.getElementById('percent').textContent].join('|')");
+        std::printf("Paced AU at 70%% of 160 BPM: %s\n", status.UTF8String);
+        NSArray* fields=[status componentsSeparatedByString:@"|"];
+        if (fields.count!=2 || std::abs([fields[0] doubleValue]-112)>.8
+            || std::abs([fields[1] doubleValue]-70)>.5)
+            check(kAudio_ParamError,"measured AU playback rate");
+        running=false;
+        render(0,160);
+        pump(.07);
+        if (![evaluate(@"document.getElementById('percent').textContent") isEqualToString:@"—"])
+            check(kAudio_ParamError,"discard stopped speed");
+    }
+
     void wrap()
     {
         cycleStart=4;
@@ -445,6 +478,7 @@ int main(int argc, char** argv)
             a.render(2, 112);
             a.expect(112, @"|A4 ");
             a.practice();
+            a.slowPlayback();
             a.wrap();
             a.close();
         }

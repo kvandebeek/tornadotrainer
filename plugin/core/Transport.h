@@ -15,7 +15,7 @@ struct Position
     std::optional<std::array<int, 2>> meter;
     std::optional<std::array<double, 2>> cycle;
     std::optional<bool> playing, looping;
-    double elapsed = 0, rate = 0;
+    double elapsed = 0, rate = 0, wall = 0;
     uint64_t generation = 0, lost = 0;
     int buffer = 0;
     float peak = 0;

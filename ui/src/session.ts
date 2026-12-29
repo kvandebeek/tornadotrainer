@@ -4,7 +4,7 @@ import { summarize, type Entry, type Setup } from './progress.ts'
 import { intersection, speedAt, ticks, type Span, type Study } from './score.ts'
 import { targets, type Target } from './targets.ts'
 
-interface Segment { tick: number, ms: number, bpm: number }
+interface Segment { tick: number, ms: number, bpm: number, scale?: number }
 export const elapsedAt = (s: Segment, tick: number) => s.ms + (tick - s.tick) * 60000 / (ticks * s.bpm)
 export function timeline(segments: Segment[]): TimeAt {
   return tick => elapsedAt(segments.findLast(s => s.tick <= tick) ?? segments[0], tick)
@@ -12,6 +12,8 @@ export function timeline(segments: Segment[]): TimeAt {
 
 interface Attempt {
   range: Span
+  initialScale: number | null
+  interrupted?: boolean
   map: Segment[]
   expected: Target[]
   start: number
@@ -59,14 +61,19 @@ export class Session {
     const snap = this.evaluate(a,Infinity)
     this.lastPass=snap
     if (!this.playing) this.display = snap
+    if (a.initialScale === null || a.interrupted) {
+      if (!this.playing) this.status = 'Unscored · playback speed uncertain'
+      return
+    }
     // Split each host segment at every reference change it straddles.
     let speed = Infinity
     for (let i=0; i<a.map.length; i++) {
       const segment = a.map[i]
       const until = a.map[i+1]?.tick ?? a.range[1]
       const points = [segment.tick, ...this.study.tempos.filter(t=>t.tick>segment.tick && t.tick<until).map(t=>t.tick)]
+      const effective = segment.bpm * (segment.scale ?? a.initialScale)
       for (const point of points)
-        speed = Math.min(speed,speedAt(this.study.tempos,point,segment.bpm) ?? 0)
+        speed = Math.min(speed,speedAt(this.study.tempos,point,effective) ?? 0)
     }
     if (!speed || !Number.isFinite(speed)) { this.status = 'Unscored · no reference tempo'; return }
     const entry = summarize(this.study,this.setup,a.range,snap.result,snap.atMs,speed,
@@ -111,7 +118,18 @@ export class Session {
           this.display = this.lastPass
         }
         this.playing = undefined
-      } else if (current.map.at(-1)!.bpm !== bpm) current.map.push(here)
+      } else {
+        if (current.map.at(-1)!.bpm !== bpm) current.map.push(here)
+        // The first stable measurement covers the initial warm-up. Never
+        // borrow a reading from the next cycle, or combine a low project
+        // tempo with a slowdown from a different tempo segment.
+        if (frame.scale === null && current.initialScale !== null) current.interrupted = true
+        if (typeof frame.scale === 'number') {
+          current.initialScale ??= frame.scale
+          const segment = current.map.at(-1)!
+          segment.scale = Math.min(segment.scale ?? Infinity,frame.scale)
+        }
+      }
     }
 
     const oldTick = old?.ppq === undefined ? undefined : tick - (frame.ppq - old.ppq)*ticks
@@ -122,7 +140,8 @@ export class Session {
       if (!expected.length) this.status = 'Unscored · no attacks in range'
       else {
         const start = elapsedAt(here,range[0])
-        this.playing = {range,expected,start,map:[{tick:range[0],ms:start,bpm}]}
+        this.playing = {range,expected,start,initialScale:frame.scale===undefined?1:frame.scale,
+          map:[{tick:range[0],ms:start,bpm,scale:frame.scale??undefined}]}
         this.status = 'Listening'
         this.display = undefined
       }

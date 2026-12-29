@@ -21,7 +21,7 @@ The AU keys the correction by host sample rate and maximum block size. Logic doe
 
 Start before or at the range boundary. The scored range is the intersection of the saved solo and the current loop. A partial start, seek, early stop, lost clock or queue overflow cancels that attempt. Keep the AU editor open while practising. A suspended host can interrupt the last pending pass. **Review** shows recent results and errors per bar. The most troublesome bar appears in the summary.
 
-A clean pass requires every target and no extras. Accuracy is hits divided by targets, so 100% accuracy with an extra still breaks a streak. Credited speed is the lowest unrounded ratio of host to reference tempo in the pass. A missing reference disables speed credit. Verify the tempo map on imported files, since some formats or importers can supply a default.
+A clean pass requires every target and no extras. Accuracy is hits divided by targets, so 100% accuracy with an extra still breaks a streak. Credited speed uses the lowest unrounded ratio of effective to reference tempo in the pass. The [Logic timing check](logic-setup.md#how-to-read-tempo) accounts for Speed Only. An AU pass without a stable measurement retains visual feedback but earns no ladder credit. A missing reference disables speed credit. Verify the tempo map on imported files, since some formats or importers can supply a default.
 
 The ladder starts at 50% and advances in steps of five percentage points. Three successive clean scored passes at or above a step clear it. A slower or failed pass breaks the streak for that step. Earlier cleared steps remain cleared. **Mastered** requires three consecutive qualifying passes at 100% or above over the full saved range. A shorter loop has separate history.
 

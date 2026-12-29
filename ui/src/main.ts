@@ -8,6 +8,7 @@ import { calibration, type Entry } from './progress'
 import { el, show, panel } from './panel'
 import { appendLocal, fingerprint, localLog, validLog, localPreferences, numberIn, savedTab, type Preferences, type StoredTab } from './persist'
 import { barBeat } from './position'
+import { HostSpeed, effectiveTempo } from './host-speed'
 import { Notation } from './notation'
 import {
   applyHints, hintKey, at, cycleTicks, fingerLabel, following, hostTick, marker, pitchName, pitchReading, readScore,
@@ -61,6 +62,7 @@ function drawNeck(cue?: Cue, next?: Cue) {
 
 async function start() {
   const host = nativeHost()
+  const hostSpeed = new HostSpeed()
   const response = await fetch(fixture)
   if (!response.ok) throw new Error('Missing practice exercise.')
   const exercise = {bytes:new Uint8Array(await response.arrayBuffer()), name:'lick.alphatex'}
@@ -195,11 +197,14 @@ async function start() {
     }
     select('hint').disabled=!!frame.playing || blocked || !cue || !marker(cue) ||
       cue.beat.notes[0].isTieDestination || !cue.beat.notes[0].fret
-    const ratio = speedAt(study.tempos,tick,frame.bpm)
+    const effective = effectiveTempo(frame)
+    const ratio = speedAt(study.tempos,tick,effective)
+    const bpm = frame.playing ? effective : frame.bpm
+    show('tempo-label', host && !frame.playing ? 'Project' : host && !effective ? 'Timing' : 'Tempo')
     show('percent',ratio ? Number(ratio.toFixed(1))+'%' : '—')
     if (cueKey !== (intersection(solo,range) ?? solo).join()+'/'+referenceAt(study.tempos,tick)) review()
     show('position', barBeat(frame))
-    show('tempo', frame.bpm ? String(Math.round(frame.bpm * 10) / 10) : '—')
+    show('tempo', bpm ? String(Math.round(bpm * 10) / 10) : '—')
     show('meter', frame.meter?.join('/') ?? '—')
     show('sync', frame.countUntil!==undefined ? 'Count in' : missing ? 'Idle · play or monitor' : frame.playing === undefined || ppq === undefined ? 'Position unavailable'
       : tick < solo[0] ? 'Lead-in' : tick >= solo[1] ? 'End of solo' : frame.playing ? 'Playing' : 'Stopped')
@@ -230,6 +235,7 @@ async function start() {
   }
 
   function receive(next: Frame) {
+    if (host && next.wall !== undefined) next.scale = hostSpeed.measure(next)
     audio?.frame(next)
     if (next.dropped > frame.dropped && next.change !== 'sync')
       error('Some host updates were missed. Resynchronised to the latest position.')
@@ -433,10 +439,11 @@ async function start() {
   }
 
   function animate(ms:number) {
-    if (frame.playing && frame.bpm && frame.change==='none' && frame.countUntil===undefined && !missing) {
+    const tempo=effectiveTempo(frame)
+    if (frame.playing && tempo && frame.change==='none' && frame.countUntil===undefined && !missing) {
       const dt=Math.max(0,Math.min(40,ms-lastFrame))
       const until=Math.min(solo[1],cycle?.[1]??Infinity)
-      notation.interpolate(Math.min(until,tick+dt*ticks*frame.bpm/60000))
+      notation.interpolate(Math.min(until,tick+dt*ticks*tempo/60000))
     }
     requestAnimationFrame(animate)
   }

@@ -42,6 +42,7 @@ juce::var message(const tornado::Frame& frame)
     object->setProperty("sequence", static_cast<double>(frame.sequence));
     object->setProperty("dropped", static_cast<double>(frame.dropped));
     object->setProperty("elapsed", p.elapsed);
+    object->setProperty("wall", p.wall);
     object->setProperty("rate", p.rate);
     object->setProperty("buffer", p.buffer);
     object->setProperty("generation", static_cast<double>(p.generation));
