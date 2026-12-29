@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <atomic>
 #include "core/Transport.h"
 #include "core/Notes.h"
 
@@ -28,10 +29,12 @@ public:
     struct Delivery { tornado::NoteEvent event; uint64_t generation, sequence; };
     tornado::EventQueue<Delivery, 2048> events;
     void setStateInformation(const void*, int) override;
+    uint64_t hostStateVersion() const { return restored.load(); }
 
     tornado::Transport transport;
 
 private:
+    std::atomic<uint64_t> restored {0};
     juce::CriticalSection stateLock;
     juce::String state;
     tornado::Notes detector;

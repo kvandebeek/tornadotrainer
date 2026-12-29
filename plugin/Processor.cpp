@@ -91,6 +91,9 @@ void Trainer::getStateInformation(juce::MemoryBlock& destination)
 
 void Trainer::setStateInformation(const void* data, int length)
 {
-    if (data && length > 0 && length <= 262144)
-        savePreferences(juce::JSON::parse(juce::String::fromUTF8(static_cast<const char*>(data), length)));
+    if (!data || length <= 0 || length > 262144) return;
+    auto next = juce::JSON::parse(juce::String::fromUTF8(static_cast<const char*>(data), length));
+    if (!next.isObject()) return;
+    savePreferences(next);
+    ++restored;
 }

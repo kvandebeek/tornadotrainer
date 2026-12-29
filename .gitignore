@@ -3,6 +3,7 @@
 /pdf/
 /fixtures/takes/
 *.logicx
+*.aupreset
 *.gp
 *.gp[3-8]
 *.gpx

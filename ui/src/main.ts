@@ -343,6 +343,8 @@ async function start() {
 
   function restore(data: Preferences) {
     prefs = data
+    source = exercise
+    revision = 'exercise-01-v1'
     blocked = !!prefs.revision && prefs.revision!==revision
     load(original)
     if (blocked) show('judging','Locate the saved tab or choose Original study')

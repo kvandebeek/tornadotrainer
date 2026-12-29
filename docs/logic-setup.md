@@ -8,10 +8,16 @@
 ## From an empty project
 
 1. Choose a local score with a guitar part. Run `tools/tab2midi fixtures/lick.alphatex` to try the exercise or substitute your own score path. The file appears under `content/`. Keep the Logic project and recordings there too.
-2. Open the MIDI file as a new project or import it with its tempo and meter information into an empty project. Assign Logic instruments to the supplied drums, bass and rhythm tracks. Keep the lead as a guide or mute it. For a lead-only score, practise with the click.
+2. Use **File → Import → MIDI File…** and choose **Import Tempo**. Confirm the meter and tempo before playing. Assign Logic instruments to the supplied drums, bass and rhythm tracks. Keep the lead as a guide or mute it. For a lead-only score, practise with the click.
 3. Add a mono audio track for your dry guitar. Use a small I/O buffer that plays reliably on your setup. Start with 64 or 128 samples as a trial. Place Tornado Trainer first, then your pedals and amp. Use the same score and track in the AU. Align the first full downbeat, taking any pickup into account.
 4. Check the first downbeat, every repeat or meter change and the last bar against the tab cursor. Choose an inclusive range in **Practice settings**. Logic’s cycle temporarily narrows the scoring region. Start at its beginning or in the lead-in. See [scoring and calibration](practice.md).
 5. For a single-tempo project, change the project BPM. For a tempo map, try Varispeed in Speed Only mode. The AU compares the tempo reported by Logic to the local reference at the cursor. Varispeed has not been timed on this build. Before relying on its speed credit, check that a ten-second section takes about 14.29 seconds at −30% and that the display reads 70% through each tempo change. Use project tempo for scored work until confirmed.
+
+## Recalling a local score in Logic
+
+Run `tools/logic-preset path/to/score.gp`. It validates the score and creates `content/score.aupreset` plus a local link in `~/Library/Application Support/TornadoTrainer/links`. The preset contains the revision and initial range. The path and score stay on this Mac. The tool refuses to overwrite an existing export or redirect an existing link. Open a moved file in the AU to approve the new location.
+
+Copy the preset into `~/Library/Audio/Presets/KVDB Audio/Tornado Trainer/` under a unique name. In the top-left Logic plug-in menu, choose the new preset. Check the title, guitar track, downbeat and first and last bars. `make verify-preset PRESET="content/score.aupreset"` checks a live preset change and reopening in the separate AU test host.
 
 ## Using your own recording
 
@@ -85,4 +91,6 @@ Logic reported that it was falling back to the Scarlett 4i4 USB for this session
 
 Stopping cleared the active fret, position, level and tempo. With cycle off, Logic set to 112 BPM and the playhead moved manually to bar 3 beat 1, the AU showed ≈03.01, 112 BPM and 70%. It excluded the partial start from scoring. The ≈ identifies the estimate when the host omits the absolute bar number. The direct tempo change does not test Varispeed or meter transitions. The test project was closed without saving the temporary edits.
 
-The installed AU also followed a long local score in the separate WebKit host. Its test injects the picker result and uses real processor callbacks. The native picker inside Logic, scrolling a long file in that host, imported MIDI alignment, Varispeed timing and the live dry/bypass comparison still need a session check.
+The installed AU also followed a long local score in the separate WebKit host. Its test injects the picker result and uses real processor callbacks. The private practice project was then built in Logic using the installed preset. Three imported MIDI regions run from bar 1 to the start of bar 51. The lead region is muted and both rhythm regions are enabled. A temporary second AU on the muted output followed playback near beat 2 in bars 1, 26 and 50 at 190 BPM. The score scrolled to the later phrases and showed the expected hand cues. This constant-meter passage has no repeats. The automated two-track fixture separately checks a repeat across a meter and tempo change. The native file picker in Logic and the live dry/bypass comparison remain unverified.
+
+**Opening the local practice project**. The saved version has one trainer on the mono Audio 1 strip. Its input is unassigned, monitoring and recording are off, and Stereo Out is muted. Select the Scarlett instrument channel you plugged into and confirm the Mac headphone output in Logic’s audio settings before unmuting Stereo Out at a low level. Add any pedals and amp after the trainer. The imported instrument patches are starting points. Use an active guitar track for clock updates. Logic can suspend an empty strip with monitoring disabled.

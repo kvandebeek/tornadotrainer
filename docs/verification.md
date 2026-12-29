@@ -50,3 +50,11 @@ On the private working score, a reference stream of abstract detector events sco
 In muted Chrome the full-speed run displayed all 404 hit markers. A first run measured 30.1 ms p95 on 440 overlay rebuilds. Reading height once and keeping unchanged markers brought the p95 down to 1.2 ms across 404 redraws, with a 2.0 ms maximum in that run. Timing covers event handling and forced layout on a changed marker, excluding audio rendering, GPU presentation and browser automation overhead. Run `make verify-score SCORE="path/to/your.gp"` to repeat on a score with a reference tempo.
 
 A one-hour clock simulation at 123 BPM wrapped a four-beat loop 1,845 times, with the final position within 0.0000001 quarter notes of expectation. A skipped multi-tempo cycle now causes a seek and invalidates the partial pass. A long gap between isolated pitch readings no longer completes a bend. Tests cover two overlapping score imports and returning to the original exercise before a pending read completes.
+
+### Three-track practice project
+
+The local combined Guitar Pro file retains the lead of the solo edition. Both rhythm guitars from the corresponding section of the other PDF use the same common tempo as the lead. The round trip preserved all 480 written positions on each rhythm track, including 69 ties each. An independent MIDI reader matched all 1,226 attack ticks against the exported parts. The PDF comparison, individual notes and actual session stay local.
+
+The muted Chrome test examined the real backing worker's stereo samples. It measured 63.158 s with and without the lead at full speed and 105.263 s at 60% with the lead muted. The peak changed from 0.0441 to 0.0649 when the lead was included at full speed. Length, offsets and loop edges at the first, middle and last bar were accurate to one sample. The shared two-track fixture repeats a meter and tempo change. Its equivalent durations were 9.300 s and 15.500 s.
+
+The installed editor test restored the approved local revision via the AU ClassInfo property while open and after reopening. Logic itself listed the preset, loaded the project score and played the imported regions with output muted. The [Logic guide](logic-setup.md#follow-up-on-29-december-2026) records where the cursor was checked.

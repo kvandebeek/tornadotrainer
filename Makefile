@@ -51,12 +51,15 @@ verify-audio:
 	xcrun clang++ -std=c++20 -framework AudioToolbox plugin/tests/InstalledAU.cpp -o "$(BUILD_DIR)/verify-audio"
 	"$(BUILD_DIR)/verify-audio"
 
-.PHONY: verify-editor verify-editor-score
+.PHONY: verify-editor verify-editor-score verify-preset
 verify-editor: $(BUILD_DIR)/verify-editor
 	"$(BUILD_DIR)/verify-editor" "$(BUILD_DIR)/editor.png"
 
 verify-editor-score: deps $(BUILD_DIR)/verify-editor
 	node ui/tests/editor-score.mjs "$(abspath $(SCORE))" | "$(BUILD_DIR)/verify-editor" --score
+
+verify-preset: $(BUILD_DIR)/verify-editor
+	"$(BUILD_DIR)/verify-editor" --preset "$(PRESET)"
 
 $(BUILD_DIR)/verify-editor: plugin/tests/InstalledEditor.mm
 	mkdir -p "$(BUILD_DIR)"
@@ -77,6 +80,7 @@ ui/public/detector.wasm: plugin/DetectorApi.cpp plugin/core/Notes.h plugin/core/
 verify-browser: wasm ui-build native-test
 	cd ui && node tests/monitor.mjs
 	cd ui && node tests/check-score.mjs
+	cd ui && TRAINER_SCORE=../fixtures/tempo-change.alphatex node tests/check-score.mjs
 	cd ui && TRAINER_FIXTURES="$(abspath $(BUILD_DIR))" node tests/browser.mjs
 
 .PHONY: stress sanitize

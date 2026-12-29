@@ -308,15 +308,65 @@ struct Host
         UInt32 size=sizeof(saved);
         check(AudioUnitGetProperty(unit,kAudioUnitProperty_ClassInfo,kAudioUnitScope_Global,0,&saved,&size),"get AU state");
         Host copy(component);
-        check(AudioUnitSetProperty(copy.unit,kAudioUnitProperty_ClassInfo,kAudioUnitScope_Global,0,&saved,size),"restore AU state");
-        CFRelease(saved);
         copy.render(3,120);
         copy.open();
         copy.expect(120);
-        NSString* state=copy.evaluate(@"[document.getElementById('concert').value,document.getElementById('scale').textContent].join('|')");
-        if (![state isEqualToString:@"442|125%"]) check(kAudio_ParamError, "AU state round trip");
-        std::printf("Independent AU recalled reference and zoom: %s\n",state.UTF8String);
-        copy.close();
+        check(AudioUnitSetProperty(copy.unit,kAudioUnitProperty_ClassInfo,kAudioUnitScope_Global,0,&saved,size),"restore AU state");
+        CFRelease(saved);
+        for (int pass=0; pass<2; ++pass)
+        {
+            if (pass) copy.open();
+            NSString* state=nil;
+            for (int i=0; i<40; ++i)
+            {
+                copy.render(3,120);
+                pump(.06);
+                state=copy.evaluate(@"[document.getElementById('concert')?.value,document.getElementById('scale')?.textContent].join('|')");
+                if ([state isEqualToString:@"442|125%"]) break;
+            }
+            if (![state isEqualToString:@"442|125%"]) check(kAudio_ParamError, "AU state round trip");
+            std::printf("Independent AU recalled reference and zoom %s: %s\n",
+                        pass ? "after reopening" : "with editor open",state.UTF8String);
+            copy.close();
+        }
+    }
+
+    void checkPreset(NSString* path)
+    {
+        NSData* data = [NSData dataWithContentsOfFile:path];
+        if (!data) check(kAudio_ParamError,"read local preset");
+        NSDictionary* list = [NSPropertyListSerialization propertyListWithData:data options:0 format:nil error:nil];
+        NSData* state = list[@"jucePluginState"];
+        if (![state isKindOfClass:NSData.class]) check(kAudio_ParamError,"read AU state");
+        NSDictionary* prefs = [NSJSONSerialization JSONObjectWithData:state options:0 error:nil];
+        NSString* revision = prefs[@"revision"];
+        if (revision.length!=64) check(kAudio_ParamError,"read score revision");
+        const auto count=[prefs[@"scores"][revision][@"bars"][1] integerValue]+1;
+        NSString* prefix=[revision substringToIndex:8];
+        render(0,120);
+        open();
+        expect(120);
+        CFPropertyListRef plist=(__bridge CFPropertyListRef)list;
+        check(AudioUnitSetProperty(unit,kAudioUnitProperty_ClassInfo,kAudioUnitScope_Global,0,&plist,sizeof(plist)),
+              "load score preset");
+        for (int pass=0; pass<2; ++pass)
+        {
+            if (pass) open();
+            NSString* status=nil;
+            for (int i=0; i<60; ++i)
+            {
+                render(0,120);
+                pump(.06);
+                status=evaluate(@"[document.getElementById('source')?.textContent,"
+                   "document.getElementById('first')?.options.length,"
+                   "!!document.querySelector('#notation svg'),document.getElementById('error')?.hidden].join('|')");
+                if ([status hasSuffix:[NSString stringWithFormat:@"%@|%ld|true|true",prefix,(long)count]]) break;
+            }
+            if (![status hasSuffix:[NSString stringWithFormat:@"%@|%ld|true|true",prefix,(long)count]])
+                check(kAudio_ParamError,"restore preset and locally approved revision");
+            close();
+        }
+        std::printf("AU preset loaded live and after reopening, %ld bar visits, notation rendered\n",(long)count);
     }
 
     void snapshot(NSString* path)
@@ -361,6 +411,11 @@ int main(int argc, char** argv)
         if (argc==2 && std::strcmp(argv[1],"--score")==0)
         {
             Host(component).checkScore();
+            return 0;
+        }
+        if (argc==3 && std::strcmp(argv[1],"--preset")==0)
+        {
+            Host(component).checkPreset([NSString stringWithUTF8String:argv[2]]);
             return 0;
         }
         Host a(component), b(component);

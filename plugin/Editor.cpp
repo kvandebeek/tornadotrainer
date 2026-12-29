@@ -156,6 +156,11 @@ private:
     void timerCallback() override
     {
         if (!ready || !view.isShowing()) return;
+        // Logic can apply a preset while the editor is already visible.
+        // Consume host changes on the message thread, never in the setter.
+        const auto version = trainer.hostStateVersion();
+        if (version != seenVersion) fresh = true;
+        seenVersion = version;
         if (fresh) restore();
         auto send = [this](const tornado::Frame& frame)
         {
@@ -195,7 +200,7 @@ private:
     tornado::ScoreLinks scores { tornado::library().getChildFile("links") };
     std::unique_ptr<juce::FileChooser> chooser;
     bool fresh = true, ready = false;
-    uint64_t sent = 0;
+    uint64_t sent = 0, seenVersion = 0;
     LocalView view;
 };
 }

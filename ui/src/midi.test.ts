@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { exportMidi, readScore, referenceAt, selection, speedAt, intersection } from './score'
 
 const read = (text: string) => readScore(new TextEncoder().encode(text), 'two.tex')
-const study = read(String.raw`\tempo 100 \track "A" . \ro :1 1.1 | \ts 3 4 \tempo 80 \rc 2 :2 2.1 :4 3.1 |
-  \track "B" :1 1.6 | :2 2.6 :4 3.6|`)
+const study = readScore(readFileSync('../fixtures/tempo-change.alphatex'), 'tempo-change.alphatex')
 
 test('type 1 SMF bytes contain the same visits, notes, meters and tempos as the cursor', () => {
   const b = Buffer.from(exportMidi(study.score))

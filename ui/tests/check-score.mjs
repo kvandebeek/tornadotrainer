@@ -6,6 +6,7 @@ import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 import { readScore, fingerLabel, marker, at } from '../src/score.ts'
 import { targets } from '../src/targets.ts'
+import { watchBacking, checkBacking } from './check-backing.mjs'
 import { replay, replayDisplay } from './replay.mjs'
 import { fingerprint } from '../src/persist.ts'
 
@@ -38,6 +39,7 @@ try {
     errors.push('Unexpected request outside the app')
     return route.abort()
   })
+  await watchBacking(page)
   await page.goto(url)
   const loaded=async()=>{
     await page.waitForFunction(prefix=>document.getElementById('source').textContent.includes(prefix),hash.slice(0,8))
@@ -71,6 +73,7 @@ try {
   }
   await page.reload()
   await loaded()
+  await checkBacking(page,study)
   assert.deepEqual(errors,[])
   assert.equal(await page.isVisible('#error'),false)
   timings.sort((a,b)=>a-b)
