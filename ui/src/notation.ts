@@ -53,6 +53,7 @@ export class Notation {
   private feedback?: Snapshot
   private threshold = 20
   private painted = ''
+  private badges = new Map<string,HTMLElement>()
   private cycleKey = ''
   private tick = -1
   private range?: Span
@@ -120,6 +121,7 @@ export class Notation {
     const lookup = this.api.boundsLookup
     if (!snapshot || !lookup) {
       this.layer.replaceChildren()
+      this.badges.clear()
       this.painted = ''
       show('last-mark','')
       return
@@ -132,8 +134,15 @@ export class Notation {
       snapshot.start, at(this.study.bars,this.tick)?.start].join('/')
     if (this.painted === key) return
     this.painted = key
-    this.layer.replaceChildren()
-    const badge = (x:number,y:number,w:number,h:number,state:string,icon:string,label:string,detail:string) => {
+    // Read geometry before any mutations. Reuse earlier marks across frames
+    // and remove obsolete ones on a repeat, zoom or change of judgement.
+    const height = this.layer.clientHeight
+    const keep = new Set<string>()
+    const add = document.createDocumentFragment()
+    const badge = (id:string,x:number,y:number,w:number,h:number,state:string,icon:string,label:string,detail:string) => {
+      const signature = [id,x,y,w,h,height,state,icon,label,detail].join('/')
+      keep.add(signature)
+      if (this.badges.has(signature)) return
       const node = document.createElement('span')
       node.className = state
       node.title = detail
@@ -141,13 +150,14 @@ export class Notation {
       const glyph = node.appendChild(document.createElement('b'))
       glyph.textContent = icon
       if (state!=='extra') {
-        const bottom = this.layer.clientHeight-y-30
+        const bottom = height-y-30
         glyph.style.top = bottom+'px'
         node.style.setProperty('--reading',bottom+14+'px')
       }
       if (label) node.appendChild(document.createElement('small')).textContent = label
       place(node,x,y,w,h)
-      this.layer.appendChild(node)
+      this.badges.set(signature,node)
+      add.appendChild(node)
     }
     let latest = ''
     const current = at(this.study.cues,this.tick)
@@ -172,7 +182,7 @@ export class Notation {
       latest ||= detail
       for (const n of bounds.notes ?? []) {
         const h = n.noteHeadBounds
-        badge(h.x-4,h.y-3,h.w+8,h.h+6,mark.state,icon,label,detail)
+        badge(String(n.note.id),h.x-4,h.y-3,h.w+8,h.h+6,mark.state,icon,label,detail)
       }
     }
     for (const a of result.extras) {
@@ -180,8 +190,13 @@ export class Notation {
       const box = cue && lookup.findBeat(cue.beat)?.realBounds
       if (!cue || !box) continue
       const ratio = (a.ms-atMs(cue.start))/(atMs(cue.end)-atMs(cue.start))
-      badge(box.x+box.w*ratio,box.y+10,7,7,'extra','+','','Extra attack')
+      badge('extra-'+a.id,box.x+box.w*ratio,box.y+10,7,7,'extra','+','','Extra attack')
     }
+    for (const [key,node] of this.badges) if (!keep.has(key)) {
+      node.remove()
+      this.badges.delete(key)
+    }
+    this.layer.append(add)
     show('last-mark',latest)
   }
 

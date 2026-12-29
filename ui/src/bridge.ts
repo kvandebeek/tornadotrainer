@@ -115,7 +115,7 @@ export class PracticeClock {
 
   update(now: number) {
     if (!this.playing) return
-    if (now < this.last) return
+    if (!Number.isFinite(now) || now < this.last) return
     let remaining=now-this.last
     // Deliver exact tempo boundaries even when the display skips a frame.
     for (;;) {
@@ -132,10 +132,28 @@ export class PracticeClock {
     this.last = now
     if (this.cycle && this.tick >= this.cycle[1]) {
       const [a, b] = this.cycle
-      const overshoot=(this.tick-b)*60000/(ticks*this.bpm)
-      const nextBpm=this.ratio*(referenceAt(this.study.tempos,a) ?? (this.study.score.tempo||120))
-      this.tick = a + (overshoot*ticks*nextBpm/60000) % (b-a)
-      this.send('wrap')
+      // Remainders are elapsed time, not ticks at the first bar's BPM.
+      // A stalled display can skip a tempo change or many complete cycles.
+      let extra=Math.max(0,(this.tick-b)*60000/(ticks*this.bpm))
+      const spans=[{tick:a,bpm:referenceAt(this.study.tempos,a) ?? (this.study.score.tempo||120)},
+        ...this.study.tempos.filter(t=>t.tick>a && t.tick<b)]
+      const lengths=spans.map((s,i)=>((spans[i+1]?.tick ?? b)-s.tick)*60000/(ticks*s.bpm*this.ratio))
+      const duration=lengths.reduce((sum,n)=>sum+n,0)
+      const skipped=extra+1e-8>=duration
+      if (skipped) extra=(extra+1e-8)%duration
+      this.tick=a
+      // An unobserved whole pass cannot earn credit. Seek directly to the
+      // current point, without replaying previous clicks or attacks.
+      const split=!skipped && (extra>50 || extra+1e-8>=lengths[0])
+      if (split) this.send('wrap',now-extra)
+      let segment=0
+      while (segment+1<spans.length && extra+1e-8>=lengths[segment]) {
+        extra=Math.max(0,extra-lengths[segment++])
+        this.tick=spans[segment].tick
+        if (!skipped) this.send('none',now-extra)
+      }
+      this.tick+=extra*ticks*spans[segment].bpm*this.ratio/60000
+      this.send(skipped ? 'seek' : split ? 'none' : 'wrap')
     } else if (this.tick >= this.study.end) {
       this.tick = this.study.end
       this.stop()

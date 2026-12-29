@@ -110,3 +110,11 @@ test('finger evidence is specific to revision and visit, and cannot change credi
   expect(marker(picked)?.[2]).toBe(1)
   expect(marker(unknown)?.[2]).toBe('?')
 })
+
+test('isolated readings across a long pitch dropout do not prove a settled bend',()=>{
+  const a=attack(1,0,60)
+  a.updates=[25,160].map(ms=>({ms,pitch:62}))
+  expect(gesture([60,62],a,200)).toBe('incomplete')
+  a.updates.push({ms:165,pitch:62},{ms:170,pitch:62})
+  expect(gesture([60,62],a,200)).toBeUndefined()
+})

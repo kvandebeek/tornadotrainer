@@ -6,6 +6,7 @@ import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 import { readScore, fingerLabel, marker, at } from '../src/score.ts'
 import { targets } from '../src/targets.ts'
+import { replay, replayDisplay } from './replay.mjs'
 import { fingerprint } from '../src/persist.ts'
 
 const path=resolve(process.env.TRAINER_SCORE || '../fixtures/lick.alphatex')
@@ -23,6 +24,7 @@ console.log({bars:study.bars.length,beats:study.end/960,tempos:study.tempos,note
   slides:notes.filter(n=>n.slideOutType).length,bends:notes.filter(n=>n.bendPoints?.length).length,
   vibrato:notes.filter(n=>n.vibrato).length,harmonics:notes.filter(n=>n.isHarmonic).length,
   unknown:study.cues.filter(c=>marker(c)?.[2]==='?').length})
+const frames=replay(study,hash)
 const server=await preview({preview:{host:'127.0.0.1',port:0}})
 const url=server.resolvedUrls.local[0]
 const browser=await chromium.launch({channel:'chrome', args:['--mute-audio']})
@@ -43,6 +45,7 @@ try {
     assert.equal(await page.locator('#first option').count(),study.bars.length)
     assert.equal(await page.innerText('#tuning'),study.tuning)
   }
+  await page.waitForSelector('#trainer:not([inert])')
   await page.setInputFiles('#file',path)
   await loaded()
   const timings=[]
@@ -72,6 +75,8 @@ try {
   assert.equal(await page.isVisible('#error'),false)
   timings.sort((a,b)=>a-b)
   console.log('Reopened after',timings.length,'bar selections, p95',Math.round(timings[Math.floor(.95*timings.length)]),'ms including automation')
+  await page.close()
+  await replayDisplay(browser,url,{name:basename(path),revision:hash,bytes:bytes.toString('base64')},frames,items.length)
 } finally {
   await browser.close()
   await server.close()

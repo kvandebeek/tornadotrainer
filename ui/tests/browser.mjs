@@ -52,7 +52,7 @@ async function open() {
       {deviceId:'default',kind:'audiooutput',label:'Mac headphones',groupId:'jack'}]
   })
   await page.goto(url)
-  await page.waitForSelector('#focus-note:visible')
+  await page.waitForSelector('#trainer:not([inert]) #focus-note:visible')
   return page
 }
 
@@ -210,6 +210,46 @@ async function relink(){
   console.log('Simulated AU bridge · missing, cancelled, moved, corrupt and edited tabs passed')
 }
 
+async function slowSelection() {
+  const p=await open()
+  await p.evaluate(()=>{
+    const read=File.prototype.arrayBuffer
+    File.prototype.arrayBuffer=async function(){
+      if(this.name.startsWith('slow')) await new Promise(resolve=>{ window.resumeFile=resolve })
+      return read.call(this)
+    }
+  })
+  const load=(name,title)=>p.setInputFiles('#file',{name,mimeType:'text/plain',
+    buffer:Buffer.from(String.raw`\title "${title}" \tempo 110 . :1 2.2`)})
+  const resume=()=>p.evaluate(async()=>{
+    // Drain both the delayed read and the following asynchronous digest.
+    const digest=crypto.subtle.digest.bind(crypto.subtle)
+    await new Promise(resolve=>{
+      crypto.subtle.digest=async(...args)=>{
+        const value=await digest(...args)
+        crypto.subtle.digest=digest
+        setTimeout(resolve,0)
+        return value
+      }
+      resumeFile()
+    })
+  })
+  await load('slow.tex','Older')
+  await load('fresh.tex','Newer')
+  await p.waitForFunction(()=>document.getElementById('title').textContent==='Newer')
+  await resume()
+  assert.equal(await p.innerText('#title'),'Newer')
+  await load('slow2.tex','Stale')
+  await p.click('#reset')
+  await resume()
+  assert.equal(await p.innerText('#title'),'Solo study 01')
+  await p.reload()
+  await p.waitForSelector('#trainer:not([inert])')
+  assert.equal(await p.innerText('#title'),'Solo study 01')
+  await p.close()
+  console.log('Overlapping score imports and reset during a delayed read passed')
+}
+
 async function files() {
   const p=await open()
   const file={name:'test.tex',mimeType:'text/plain',buffer:Buffer.from(String.raw`\title "Test tab" \tempo 110 . \ro \rc 2 :1 2.2`)}
@@ -345,6 +385,7 @@ async function practice(speed) {
 
 try {
   await relink()
+  await slowSelection()
   await files()
   await input()
   await backing()

@@ -76,6 +76,7 @@ ui/public/detector.wasm: plugin/DetectorApi.cpp plugin/core/Notes.h plugin/core/
 .PHONY: verify-browser
 verify-browser: wasm ui-build native-test
 	cd ui && node tests/monitor.mjs
+	cd ui && node tests/check-score.mjs
 	cd ui && TRAINER_FIXTURES="$(abspath $(BUILD_DIR))" node tests/browser.mjs
 
 .PHONY: stress sanitize

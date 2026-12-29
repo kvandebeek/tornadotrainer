@@ -41,8 +41,13 @@ export function gesture(points: number[], attack: Attack, until: number, toleran
     p === undefined ? 'incomplete' : p < ref ? 'flat' : 'sharp'
   if (!close(attack.pitch, points[0], tolerance)) return side(attack.pitch, points[0])
   let i = 1, since: number | undefined, closest: number | undefined
+  let last: number | undefined
   for (const {ms, pitch} of attack.updates) {
     if (ms >= until || ms >= (attack.off ?? Infinity)) break
+    // The detector can omit low-confidence hops. Two isolated crossings
+    // separated by more than four 5 ms hops are not a sustained pitch.
+    if (last!==undefined && ms-last>20+1e-8) since=undefined
+    last=ms
     if (pitch === undefined) { since = undefined; continue }
     const wanted = points[i]
     if (closest === undefined || Math.abs(pitch - wanted) < Math.abs(closest - wanted)) closest = pitch

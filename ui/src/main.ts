@@ -441,18 +441,24 @@ async function start() {
   requestAnimationFrame(animate)
 
   el('open').onclick = () => host ? host.emitEvent('openTab',{}) : input('file').click()
+  let selectionId = 0
   async function importFile(file?: File) {
     if (!file || host) return
+    const id = ++selectionId
     try {
       if (file.size > 10 * 1024 * 1024) return error('Select a score smaller than 10 MB.')
       const bytes = new Uint8Array(await file.arrayBuffer())
-      openTab({bytes,name:file.name,revision:await fingerprint(bytes)})
-    } catch { error('Could not open this file. The previous score is still open.') }
+      const hash = await fingerprint(bytes)
+      if (id===selectionId) openTab({bytes,name:file.name,revision:hash})
+    } catch {
+      if (id===selectionId) error('Could not open this file. The previous score is still open.')
+    }
   }
   input('file').onchange = () => { void importFile(input('file').files?.[0]); input('file').value = '' }
   document.ondragover = e=>e.preventDefault()
   document.ondrop = e=>{e.preventDefault(); void importFile(e.dataTransfer?.files[0])}
   el('reset').onclick = () => {
+    ++selectionId
     source=exercise
     revision='exercise-01-v1'
     blocked = false
@@ -553,6 +559,7 @@ async function start() {
     if(audio?.backing.selected) preparePlayback()
   }
   input('backing').onchange=input('mute-lead').onchange=preparePlayback
+  el('trainer').inert=false
   if (!host) document.addEventListener('keydown', e => {
     if (e.code !== 'Space' || e.repeat || (e.target as Element).closest('button,input,select')) return
     e.preventDefault()
