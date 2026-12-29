@@ -72,3 +72,13 @@ The provisional local snapshot passed its SHA-256 manifest and re-opened in mute
 ### Separate Chrome playback
 
 The browser route tests use a synthetic input and simulated selectable devices. They verified switching the playback sink while monitored, reconnecting muted, keeping the route for click-only playback, rejecting a missing output and cancelling an older pending device request. Unplug simulation stopped both playback and capture. The real Chrome sink API separately rejected an unavailable device on an unconnected graph. The first asynchronous playback change interfered with immediate calibration. Restoring synchronous play on the already connected capture clock fixed that regression. Eight-click calibration, signed timing offsets, both synthetic passes and the private score replay then passed again.
+
+### Real-time playback and final regression pass
+
+The final suite covered 46 core cases, two history cases, 53 UI tests and 16 tool tests. These include multi-tie finger propagation, pinch harmonics, muted notes, pre-bends and releases. The tracker test checks each packet against its workplan and requires a follow-up for every open packet. Chrome rendered the tracker at 390 and 1,280 pixels without page overflow.
+
+A separate muted Chrome check ran the real transport without supplying detector events. It followed the cursor once per animation frame and compared the playback sequence with the expanded score. The four-bar exercise took 6.010 s against 6.000 s expected. The repeat across the meter and tempo change took 9.310 s against 9.300 s. Two complete runs of the private score took 63.192 and 63.174 s against 63.158 s. Neither run showed a hidden or off-screen cursor in any sampled frame. The second pass covered all 50 bars and 3,790 frames, with a 16.8 ms p95 frame interval and 11,954 pixels of scrolling. These results include display scheduling and startup. They do not measure analog output latency.
+
+On the final score replay, the 100 automated jumps measured 10 ms p95. Updating all 404 feedback markers took 1.10 ms p95 and 2.10 ms maximum per redraw. The backing tests again matched the selected boundaries to one sample. The local snapshot passed all 26 checksum entries and the active Logic project data matched its saved snapshot. See [extended checks](build.md#repeat-the-extended-checks) to repeat the automated portions.
+
+The last release benchmark used 0.61–0.73% of audio duration for detector processing across 44.1–192 kHz. At 48 kHz, the 128-frame callbacks took 40.8 µs p99 and 50.7 µs maximum with 2,667 µs available. All 1,000,000 queue items arrived in order in both the optimized and instrumented runs. Neither sanitizer reported an error.

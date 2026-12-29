@@ -1,7 +1,7 @@
 import { exporter, Settings } from "@coderline/alphatab/core"
 import { expect, test } from 'vitest'
 import exercise from '../../fixtures/lick.alphatex?raw'
-import { at, cycleTicks, fingerLabel, following, hostTick, marker, pitchReading, readScore, selectTrack, tuningName } from './score'
+import { at, cycleTicks, fingerLabel, following, hostTick, marker, technique, pitchReading, readScore, selectTrack, tuningName } from './score'
 
 const read = (text: string) => readScore(new TextEncoder().encode(text), 'study.alphatex')
 const study = read(exercise)
@@ -116,4 +116,20 @@ test('a MusicXML staff with six tuned strings supplies the written fret', () => 
 test('multi-bar bend holds keep the written finger through every tie', () => {
   const part=read(':1 7.2{b (0 4) lf 4} | :2 -.2 -.2 | :1 -.2')
   expect(part.cues.map(marker)).toEqual(Array(4).fill([1,7,3]))
+})
+
+test('harmonics and dead notes explain timing-only scoring, bends and muted notes keep technique labels',()=>{
+  const fx = (code:string)=>technique(read(':1 5.2{'+code+'}').cues[0])
+  expect(fx('ph')).toBe('Pinch harmonic · Timing only')
+  expect(fx('nh')).toBe('Natural harmonic · Timing only')
+  expect(fx('pm')).toBe('Palm mute')
+  expect(fx('v')).toBe('Vibrato')
+  expect(fx('b (4 0)')).toBe('Pre-bend and release')
+  expect(technique(read(':1 x.3').cues[0])).toBe('Dead note · Timing only')
+  expect(technique(study.cues[1])).toBe('Hammer-on')
+  expect(technique(study.cues[9])).toBe('Pull-off')
+  expect(technique(study.cues[17])).toBe('Slide')
+  expect(technique(study.cues[20])).toBe('Bend and release')
+  expect(technique(study.cues[31])).toBe('Hold')
+  expect(technique(undefined)).toBe('')
 })

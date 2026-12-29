@@ -210,3 +210,35 @@ export function fingerLabel(m?: Marker) {
   if (!m[2]) return 'Open'
   return m[2] + ' · ' + ['', 'Index', 'Middle', 'Ring', 'Little'][m[2]]
 }
+
+// An articulation on a continuation can change even when no new attack
+// is expected. Keep it separate from the suggested fretting finger.
+export function technique(cue?: Cue) {
+  if (!cue || cue.beat.notes.length!==1) return ''
+  const note=cue.beat.notes[0]
+  if (note.isDead) return 'Dead note · Timing only'
+  const parts:string[]=[]
+  if (note.isTieDestination) parts.push('Hold')
+  if (note.isHarmonic) {
+    const type=model.HarmonicType[note.harmonicType]
+    parts.push((type==='Tap'?'Tapped':type)+' harmonic')
+  }
+  if (note.bendPoints?.length) {
+    const points=note.bendPoints.map(p=>p.value)
+    const release=points.some((v,i)=>i>0 && v<points[i-1])
+    const rising=points.some((v,i)=>i>0 && v>points[i-1])
+    if (points[0]>0 && !note.isTieDestination) parts.push(release?'Pre-bend and release':'Pre-bend')
+    else if (rising) parts.push(release?'Bend and release':'Bend')
+    else if (release) parts.push('Release')
+  } else if (note.slideOutType) parts.push('Slide')
+  else if (note.slideOrigin) parts.push('Slide destination')
+  else if (note.isLeftHandTapped || cue.beat.tap) parts.push('Tap')
+  else if (note.isHammerPullDestination)
+    parts.push((note.hammerPullOrigin?.fret ?? 0)>note.fret?'Pull-off':'Hammer-on')
+  else if (note.isHammerPullOrigin)
+    parts.push((note.hammerPullDestination?.fret ?? 0)>note.fret?'Hammer-on':'Pull-off')
+  if (note.isPalmMute) parts.push('Palm mute')
+  if (note.vibrato || cue.beat.vibrato) parts.push('Vibrato')
+  if (note.isHarmonic) parts.push('Timing only')
+  return parts.join(' · ') || 'Pick'
+}

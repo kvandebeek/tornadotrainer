@@ -36,3 +36,17 @@ Run `make verify-score SCORE="content/working/example.gp"` with your own path. I
 Keep original PDFs under ignored `pdf/` or `content/sources/`. Convert them to a supported format locally before opening them in the trainer. Compare two independent readings before adding editorial finger suggestions. The comparison combines adjacent same-bar ties while retaining articulations, distinguishes new picks, and checks vibrato and harmonic type. Review changed passages by ear.
 
 After installing the current AU, run `make verify-editor-score SCORE="content/working/example.gp"` on the Mac desktop. A test host feeds the file to the installed editor through the same message as a completed picker action. It checks jumps through each bar forward and backward, cursor visibility, scrolling and fretting advice. It leaves the host stopped and sends no file paths to the automatic relinking registry. The picker dialog itself is outside this test.
+
+## Repeat the extended checks
+
+Start with `make test` and `make verify-browser`. The latter includes a real-time test over a repeat with a tempo and meter change. Chrome runs muted and follows the backing track with the production transport. Use an active desktop for the browser checks. A suspended page cannot produce frame timing measurements.
+
+- Run `make verify-playback SCORE="content/working/example.gp"` for a single wall-clock pass on a local score with a reference tempo. The check compares elapsed time with the expanded tempo map, verifies bar order and cursor visibility, and checks that playback ends cleanly. The default score is the four-bar exercise. The time tolerance is 250 ms for the whole run, including starting and stopping the browser transport.
+- Run `make stress` for the release-mode detector and queue benchmarks. Repeat with `make sanitize` to enable AddressSanitizer and UndefinedBehaviorSanitizer. The instrumented timing includes the cost of the checks. Neither command needs an audio device.
+- Run `make devices` for a read-only list of Core Audio routes and timing parameters.
+
+### Installed component on macOS
+
+After `make install`, run `make validate verify-audio verify-editor` to check registration, signal integrity, timing and the embedded editor. The optional `make verify-pedals` needs the three [local KVDB Audio effects](logic-setup.md#optional-kvdb-audio-pedals).
+
+To prepare a preset from an explicitly chosen file, use `tools/logic-preset content/working/example.gp`. This writes `content/example.aupreset` and registers that file’s path under its fingerprint in the user’s TornadoTrainer Application Support folder. It refuses to overwrite a preset or redirect a different link. Keep the score in place. The preset stores a reference to the local revision. To list it in Logic, place a copy under `~/Library/Audio/Presets/KVDB Audio/Tornado Trainer/`. Use `make verify-preset PRESET="content/example.aupreset"` to check recall by the installed AU with the editor open and after reopening.

@@ -11,7 +11,7 @@ import { barBeat } from './position'
 import { HostSpeed, effectiveTempo } from './host-speed'
 import { Notation } from './notation'
 import {
-  applyHints, hintKey, at, cycleTicks, fingerLabel, following, hostTick, marker, pitchName, pitchReading, readScore,
+  applyHints, hintKey, at, cycleTicks, fingerLabel, following, hostTick, marker, technique, pitchName, pitchReading, readScore,
   selection, intersection, speedAt, referenceAt, selectTrack, ticks, type Cue, type Marker, type Span, type Study
 } from './score'
 
@@ -51,13 +51,8 @@ function drawNeck(cue?: Cue, next?: Cue) {
   el('dots').setAttribute('aria-label', description + ', suggested finger ' + name)
   show('neck-label', description)
   show('detail', finger ? 'Finger ' + name + (upcoming ? '    →    ' + nextName : '') : description)
-  const action = !finger || !note ? '' : note.isTieDestination ? 'Hold'
-    : note.hasBend ? 'Bend' + (note.bendPoints?.at(-1)?.value === 0 ? ' and release' : '')
-    : note.slideOutType ? 'Slide' : note.slideOrigin ? 'Slide destination'
-    : note.isHammerPullDestination ? ((note.hammerPullOrigin?.fret ?? 0) > note.fret ? 'Pull-off' : 'Hammer-on')
-    : note.isHammerPullOrigin
-    ? ((note.hammerPullDestination?.fret ?? 0) > note.fret ? 'Hammer-on' : 'Pull-off') : 'Pick'
-  show('technique', finger ? action + '   ·   ' + description : '')
+  const action = technique(cue)
+  show('technique', finger ? action + '   ·   ' + description : action)
 }
 
 async function start() {
@@ -312,6 +307,7 @@ async function start() {
     first = true
     error('')
     show('title', study.score.title || 'Untitled study')
+    el('title').title = study.score.title || 'Untitled study'
     show('source', study.score === original.score ? 'Original study · 4 bars' : 'Local score · '+revision.slice(0,8))
     el('reset').hidden = study.score === original.score
     const track = select('track')

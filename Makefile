@@ -86,6 +86,7 @@ verify-browser: wasm ui-build native-test
 	cd ui && node tests/monitor.mjs
 	cd ui && node tests/check-score.mjs
 	cd ui && TRAINER_SCORE=../fixtures/tempo-change.alphatex node tests/check-score.mjs
+	cd ui && TRAINER_SCORE=../fixtures/tempo-change.alphatex node tests/playback.mjs
 	cd ui && TRAINER_FIXTURES="$(abspath $(BUILD_DIR))" node tests/browser.mjs
 
 .PHONY: stress sanitize
@@ -109,3 +110,7 @@ devices:
 	mkdir -p "$(BUILD_DIR)"
 	xcrun clang++ -std=c++20 -framework CoreAudio -framework CoreFoundation tools/audio-devices.cpp -o "$(BUILD_DIR)/devices"
 	"$(BUILD_DIR)/devices"
+
+.PHONY: verify-playback
+verify-playback: ui-build
+	cd ui && TRAINER_SCORE="$(abspath $(SCORE))" node tests/playback.mjs

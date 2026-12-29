@@ -24,7 +24,12 @@
   h1 { font-size: 24px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 0; }
   .sub { color: var(--muted); margin: 0 0 24px; }
-  .sub a { color: inherit; }
+  .sub a, .log a { color: inherit; }
+  .log { margin: 0 0 24px; }
+  .log ul { margin: 8px 0; padding-left: 20px; }
+  .log li { margin-bottom: 6px; }
+  .note { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; }
+  .focus { padding: 10px 0 0; margin: 10px 0 0; border-top: 1px solid var(--line); }
   .bar { height: 10px; background: var(--track); border-radius: 5px; overflow: hidden; display: flex; }
   .bar i { display: block; height: 100%; }
   .bar .done { background: var(--done); }
@@ -53,6 +58,21 @@
   .todo { color: var(--todo); } .doing { color: var(--doing); } .done { color: var(--done); }
   .st .dot.todo { background: var(--todo); } .st .dot.doing { background: var(--doing); } .st .dot.done { background: var(--done); }
   .st span.label { color: var(--muted); font-weight: 400; font-size: 13px; }
+  @media (max-width: 580px) {
+    body { padding: 18px 12px; }
+    .total, summary { padding: 12px; }
+    .total .num small { display: block; }
+    .legend { gap: 10px; }
+    .head { align-items: flex-start; }
+    table { min-width: 0; }
+    table, tbody { display: block; }
+    tr { display: grid; grid-template-columns: 1fr auto auto; padding: 9px 12px; gap: 0 12px; border-bottom: 1px solid var(--line); }
+    tr:last-child { border-bottom: 0; }
+    tr.story { background: var(--track); }
+    tr.story td { background: none; }
+    td, td:first-child, td.st, tr.packet td:nth-child(2) { width: auto; padding: 0; border: 0; }
+    td:nth-child(2) { grid-row: 2; grid-column: 1 / -1; overflow-wrap: anywhere; }
+  }
 </style>
 </head>
 <body>
@@ -60,14 +80,13 @@
   <h1>Tornado Trainer — work progress</h1>
   <p class="sub"><a href="workplan/README.md">Workplan</a> · <a href="workplan/related-projects.md">Related projects</a> · Last updated <span id="updated"></span></p>
   <p class="sub"><a href="docs/practice.md">How scoring works</a> · <a href="docs/logic-setup.md">Logic setup</a> · <a href="docs/browser-setup.md">Browser setup</a> · <a href="docs/pass.png">Example pass</a></p>
-  <p class="sub"><a href="docs/verification.md">Verification log</a> · Logic transport checked · Full score replay at three speeds · 12 minutes of detector input · One simulated hour of looping</p>
   <div id="app"></div>
 </main>
 
 <script>
 // HOW TO UPDATE
 // Change a packet's status below to "todo", "doing" or "done", and set UPDATED.
-// Story and epic status, points and bars are calculated from the packets.
+// Keep NEXT in sync with unfinished packets. Story and epic totals are automatic.
 // IDs, titles and points must match the files in workplan/.
 
 const UPDATED = "2026-12-29";
@@ -99,7 +118,7 @@ const PLAN = [
     ]},
     { id: "US-06", title: "The plugin sits on my guitar track and leaves my tone alone", packets: [
       ["US-06.1", "Audio Unit effect target, pass-through, zero latency, install", 1, "done"],
-      ["US-06.2", "Validate the AU and check mono and stereo pass-through", 1, "doing"],
+      ["US-06.2", "Validate the AU, then compare live guitar tone in Logic with bypass", 1, "doing"],
     ]},
     { id: "US-07", title: "Spike: a web UI inside the Logic plugin window", packets: [
       ["US-07.1", "Test the bundled WebView and its resources inside Logic", 2, "done"],
@@ -139,7 +158,7 @@ const PLAN = [
       ["US-14.2", "Verify Varispeed against elapsed time and document the result", 1, "done"],
     ]},
     { id: "US-15", title: "I can play along with the original recording, slowed without changing pitch", packets: [
-      ["US-15.1", "Docs: import, align and tempo-follow the recording; manual check", 1, "doing"],
+      ["US-15.1", "Align the recording with MIDI and check both speeds in Logic", 1, "doing"],
       ["US-15.2", "Measure and record the tuning offset locally", 1, "doing"],
     ]},
   ]},
@@ -232,7 +251,7 @@ const PLAN = [
     ]},
     { id: "US-36", title: "I hear my guitar through the browser", packets: [
       ["US-36.1", "Check raw input, metering, monitoring and device recovery", 1, "done"],
-      ["US-36.2", "docs/browser-setup.md; manual latency check", 1, "doing"],
+      ["US-36.2", "Check monitoring delay on the interface and headphones", 1, "doing"],
     ]},
     { id: "US-37", title: "The detector core runs as WebAssembly", packets: [
       ["US-37.1", "Emscripten build of plugin/core with a C interface; make wasm", 2, "done"],
@@ -244,7 +263,7 @@ const PLAN = [
     ]},
     { id: "US-39", title: "A simple guitar amp", packets: [
       ["US-39.1", "Amp graph: gain, high-pass, oversampled drive, tone stack; curve test", 2, "done"],
-      ["US-39.2", "Amp panel: six controls, smoothed, persisted", 1, "doing"],
+      ["US-39.2", "Test all six amp controls, persistence and bypass with a dry take", 1, "doing"],
     ]},
     { id: "US-40", title: "A speaker cabinet", packets: [
       ["US-40.1", "Validate a local cabinet capture set and document import", 1, "doing"],
@@ -256,6 +275,24 @@ const PLAN = [
     ]},
   ]},
 ];
+
+const NEXT = {
+  "US-03.1": "The two supplied tabs differ in 39 of 50 bar pairs. Check those passages first against a local recording, then listen through the entire solo.",
+  "US-03.2": "Keep the printed readings separate until listening resolves a difference. Replay each change against the recording.",
+  "US-04.1": "Finger suggestions are recorded for the working score. Check positions and articulation against a performance video, flagging obscured passages.",
+  "US-04.2": "The provisional tab-v1 snapshot passed its checksum and playback tests. Review the unresolved bars by ear and at full speed before signing off.",
+  "US-06.2": "The installed AU passed validation and sample comparison. Compare the live, record-enabled guitar track with the trainer active and bypassed.",
+  "US-15.1": "MIDI and the playhead followed Logic at 100% and 70%. Add the reference audio and check the entrance, middle and ending together.",
+  "US-15.2": "Measure a sustained note in the recording with the Logic tuner. Save the cents offset and A4 locally.",
+  "US-21.1": "The WAV detector is ready. Label dry guitar takes at both speeds and reserve independent repetitions for validation.",
+  "US-21.2": "Six real performance groups were skipped. Tune on the training takes, freeze the settings and run the reserved material once.",
+  "US-28.1": "Supply a local isolated guitar part and check its alignment at the beginning, middle and end.",
+  "US-28.3": "Review stem comparison flags by ear before making a second tab revision.",
+  "US-36.2": "The Scarlett was available at 48 kHz. Plug in the Mac headphones, verify the output, calibrate and check the playing delay.",
+  "US-39.2": "The controls and gain changes passed automated checks. Listen for clicks and check levels on the same dry guitar take at low and high gain.",
+  "US-40.1": "The import workflow is documented. Load three matching captures of one 4×12 cabinet and record their sources and positions locally.",
+  "US-41.2": "Both blend endpoints, the midpoint and rapid switching passed with synthetic impulses. Listen to the same dry take through the real captures."
+};
 
 const LABEL = { todo: "To do", doing: "In progress", done: "Done" };
 
@@ -289,7 +326,17 @@ let html = `<section class="total">
     <span><span class="dot" style="background:var(--doing)"></span>In progress ${all.doing}</span>
     <span><span class="dot" style="background:var(--todo)"></span>To do ${all.todo}</span>
   </div>
-  <p class="sub">Both detectors matched 30 of 30 targets on the original synthetic exercise at 60% and 100% speed. The installed AU also passed a partial performance check. Real guitar takes, private reference material, cabinet listening tests and remaining Logic checks are open.</p>
+  <p class="focus">The local practice project is ready for a first playthrough. Verify the Scarlett input and Mac headphone output before unmuting Logic. Open an epic below to see what remains.</p>
+</section>
+<section class="log">
+  <h2>29 December · Overnight checks</h2>
+  <ul>
+    <li><strong>Score</strong> · Compared both PDFs. Checked all 1,226 MIDI attack times across the lead and two rhythm parts. Fingerings remain suggestions.</li>
+    <li><strong>Logic</strong> · Reopened the muted project and verified the preset. Fixed Speed Only tracking at 70%. All 3,400,164 output samples matched in tests with three pedals.</li>
+    <li><strong>Browser</strong> · Followed all 50 bars in real time. Simulated input scored 404/404 at three speeds, then detected the injected mistakes. Tested separate playback and input routes.</li>
+    <li><strong>Stability</strong> · Tested 12 minutes of audio at four sample rates, one million queue transfers, a simulated hour of looping and both memory and undefined behavior checks.</li>
+  </ul>
+  <a href="docs/verification.md">Results and limitations</a> · <a href="docs/build.md">Repeat the tests</a>
 </section>`;
 
 for (const epic of PLAN) {
@@ -303,7 +350,8 @@ for (const epic of PLAN) {
     const ss = sum(story.packets);
     html += `<tr class="story"><td>${story.id}</td><td>${esc(story.title)}</td><td class="pts">${ss.total} pts</td><td class="st">${badge(statusOf(ss))}</td></tr>`;
     for (const [id, title, pts, status] of story.packets) {
-      html += `<tr class="packet"><td>${id}</td><td>${esc(title)}</td><td class="pts">${pts}</td><td class="st">${badge(status)}</td></tr>`;
+      const note = NEXT[id] ? `<small class="note">${esc(NEXT[id])}</small>` : "";
+      html += `<tr class="packet"><td>${id}</td><td>${esc(title)}${note}</td><td class="pts">${pts}</td><td class="st">${badge(status)}</td></tr>`;
     }
   }
   html += `</table></div></details>`;
