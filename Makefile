@@ -45,11 +45,16 @@ install: build
 validate:
 	auval -v aufx TnTr Kvda
 
-.PHONY: verify-audio
-verify-audio:
-	mkdir -p "$(BUILD_DIR)"
-	xcrun clang++ -std=c++20 -framework AudioToolbox plugin/tests/InstalledAU.cpp -o "$(BUILD_DIR)/verify-audio"
+.PHONY: verify-audio verify-pedals
+verify-audio: $(BUILD_DIR)/verify-audio
 	"$(BUILD_DIR)/verify-audio"
+
+verify-pedals: $(BUILD_DIR)/verify-audio
+	"$(BUILD_DIR)/verify-audio" --pedals
+
+$(BUILD_DIR)/verify-audio: plugin/tests/InstalledAU.cpp
+	mkdir -p "$(BUILD_DIR)"
+	xcrun clang++ -std=c++20 -framework AudioToolbox plugin/tests/InstalledAU.cpp -o "$@"
 
 .PHONY: verify-editor verify-editor-score verify-preset
 verify-editor: $(BUILD_DIR)/verify-editor

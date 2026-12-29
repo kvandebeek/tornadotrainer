@@ -104,3 +104,9 @@ With Speed Only set to −30%, the original AU displayed 190 BPM and 100%. The L
 ### Opening the local practice project
 
 The saved version has one trainer on the mono Audio 1 strip. Its input is unassigned, monitoring and recording are off, and Stereo Out is muted. Select the Scarlett instrument channel you plugged into and confirm the Mac headphone output in Logic’s audio settings before unmuting Stereo Out at a low level. Add any pedals and amp after the trainer. The imported instrument patches are starting points. Use an active guitar track for clock updates. Logic can suspend an empty strip with monitoring disabled.
+
+### Optional KVDB Audio pedals
+
+For this Mac the order is dry mono guitar → Tornado Trainer → optional effects → amp and cabinet → Stereo Out. Try either Chainsaw Drive or Metal Contour for distortion. If using Black Choir for harmony, put it after the trainer and before distortion so both pitch trackers receive a clean signal. The practice project leaves the tone choice open.
+
+With all three local Audio Units installed, `make verify-pedals` compares a pedal alone to a separate instance of the same pedal fed through the trainer. The test runs offline, with independent signals on left and right. On this Mac all three comparisons passed in mono and stereo at 44.1, 48 and 96 kHz. At 48 kHz the two distortion effects each reported 0.125 ms and Black Choir reported zero in its tested mode. Tornado Trainer reported zero added latency in every chain. These figures exclude audio hardware.

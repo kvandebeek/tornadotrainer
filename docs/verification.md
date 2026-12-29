@@ -64,3 +64,7 @@ The installed editor test restored the approved local revision via the AU ClassI
 The initial real Logic check exposed a discrepancy of 190 BPM reported against about 133 BPM elapsed. The corrected build displayed 133 BPM and 70% in Logic during the same Speed Only check. The installed AU test also paces callbacks at 70% across a nominal 160 BPM and checks the stopped state. The independent dual-tempo test covers 10 seconds at normal rate, 14.286 seconds at 70%, and separate cases for time jitter, offline renders, missing frames, seeks, wraps and uncertain credit.
 
 The provisional local snapshot passed its SHA-256 manifest and re-opened in muted Chrome. After 100 bar jumps the p95 was 15 ms including automation. All 404 reference markers appeared, with 1.20 ms p95 and 2.10 ms maximum measured redraw. The local notes and per-position list explicitly separate proposed fingers from verification. Audio and video review are still outstanding.
+
+### Optional pedal integration
+
+`make verify-pedals` checked the registered Chainsaw Drive, Metal Contour and Black Choir effects under AudioToolbox. Each effect ran with and without the installed trainer in front of it. The 18 comparisons combined three effects, mono and stereo, and 44.1, 48 and 96 kHz. Callbacks cycled through seven sizes from 1 to 1,024 frames. All 3,400,164 output samples were bit-identical across the two paths. The harness also rejects a silent, non-finite or unchanged pedal output. This signal test leaves the record-enabled Logic listening check open.

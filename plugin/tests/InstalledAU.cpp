@@ -1,6 +1,8 @@
 // Exercise the registered AU through AudioToolbox with no editor or audio device.
 #include <AudioToolbox/AudioToolbox.h>
 #include <array>
+#include <cmath>
+#include <numbers>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -33,39 +35,56 @@ OSStatus supply(void* context, AudioUnitRenderActionFlags*, const AudioTimeStamp
     return noErr;
 }
 
-void verify(AudioComponent component, UInt32 channels)
+AudioComponent find(OSType code)
+{
+    const AudioComponentDescription description { kAudioUnitType_Effect, code, 'Kvda', 0, 0 };
+    const auto component = AudioComponentFindNext(nullptr, &description);
+    if (!component) check(kAudio_ParamError, "missing registered AU");
+    return component;
+}
+
+struct Effect
 {
     AudioUnit unit {};
-    check(AudioComponentInstanceNew(component, &unit), "instantiate");
-    const AudioStreamBasicDescription fmt { 48000, kAudioFormatLinearPCM,
-        UInt32(kAudioFormatFlagsNativeFloatPacked) | kAudioFormatFlagIsNonInterleaved,
-        4, 1, 4, channels, 32, 0 };
-    for (auto scope : { kAudioUnitScope_Input, kAudioUnitScope_Output })
-        check(AudioUnitSetProperty(unit, kAudioUnitProperty_StreamFormat, scope, 0, &fmt, sizeof(fmt)), "format");
-    const UInt32 maximum = 1024;
-    check(AudioUnitSetProperty(unit, kAudioUnitProperty_MaximumFramesPerSlice, kAudioUnitScope_Global,
-                              0, &maximum, sizeof(maximum)), "block size");
-    Samples input {}, expected {}, output {};
-    AURenderCallbackStruct callback { supply, &input };
-    check(AudioUnitSetProperty(unit, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input,
-                              0, &callback, sizeof(callback)), "callback");
-    check(AudioUnitInitialize(unit), "initialize");
-    Float64 latency = -1;
-    UInt32 size = sizeof(latency);
-    check(AudioUnitGetProperty(unit, kAudioUnitProperty_Latency, kAudioUnitScope_Global, 0,
-                              &latency, &size), "latency");
-    if (latency != 0) check(kAudio_ParamError, "nonzero latency");
-
+    UInt32 channels;
+    Samples input {}, output {};
     AudioTimeStamp clock {};
-    clock.mFlags = kAudioTimeStampSampleTimeValid;
-    for (UInt32 frames : { 1u, 32u, 63u, 128u, 256u, 511u, 1024u })
+    Float64 latency = -1;
+
+    Effect(OSType code, UInt32 count, double rate) : channels(count)
     {
-        for (UInt32 i = 0; i < frames; ++i)
-        {
-            expected[0][i] = i == frames / 2 ? 0.75f : 0;
-            expected[1][i] = -float(i + 1) / 2048;
-        }
-        input = expected;
+        check(AudioComponentInstanceNew(find(code), &unit), "instantiate");
+        const AudioStreamBasicDescription fmt { rate, kAudioFormatLinearPCM,
+            UInt32(kAudioFormatFlagsNativeFloatPacked) | kAudioFormatFlagIsNonInterleaved,
+            4, 1, 4, channels, 32, 0 };
+        for (auto scope : { kAudioUnitScope_Input, kAudioUnitScope_Output })
+            check(AudioUnitSetProperty(unit, kAudioUnitProperty_StreamFormat, scope, 0, &fmt, sizeof(fmt)), "format");
+        const UInt32 maximum = 1024;
+        check(AudioUnitSetProperty(unit, kAudioUnitProperty_MaximumFramesPerSlice, kAudioUnitScope_Global,
+                                  0, &maximum, sizeof(maximum)), "block size");
+        AURenderCallbackStruct callback { supply, &input };
+        check(AudioUnitSetProperty(unit, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input,
+                                  0, &callback, sizeof(callback)), "callback");
+        check(AudioUnitInitialize(unit), "initialize");
+        UInt32 size = sizeof(latency);
+        check(AudioUnitGetProperty(unit, kAudioUnitProperty_Latency, kAudioUnitScope_Global, 0,
+                                  &latency, &size), "latency");
+        if (code == 'TnTr' && latency != 0) check(kAudio_ParamError, "nonzero trainer latency");
+        clock.mFlags = kAudioTimeStampSampleTimeValid;
+    }
+
+    Effect(const Effect&) = delete;
+    Effect& operator=(const Effect&) = delete;
+
+    ~Effect()
+    {
+        check(AudioUnitUninitialize(unit), "uninitialize");
+        check(AudioComponentInstanceDispose(unit), "dispose");
+    }
+
+    const Samples& process(const Samples& signal, UInt32 frames)
+    {
+        input = signal;
         struct { UInt32 count; AudioBuffer data[2]; } list { channels, {} };
         for (UInt32 c = 0; c < channels; ++c)
         {
@@ -76,21 +95,90 @@ void verify(AudioComponent component, UInt32 channels)
         check(AudioUnitRender(unit, &flags, &clock, 0, frames,
                              reinterpret_cast<AudioBufferList*>(&list)), "render");
         for (UInt32 c = 0; c < channels; ++c)
-            if (std::memcmp(expected[c].data(), list.data[c].mData, frames * sizeof(float)) != 0)
-                check(kAudio_ParamError, "sample mismatch");
+        {
+            const auto& b = list.data[c];
+            if (!b.mData || b.mDataByteSize != frames * sizeof(float)) check(kAudio_ParamError, "short render");
+            if (b.mData != output[c].data()) std::memcpy(output[c].data(), b.mData, b.mDataByteSize);
+        }
         clock.mSampleTime += frames;
+        return output;
     }
-    check(AudioUnitUninitialize(unit), "uninitialize");
-    check(AudioComponentInstanceDispose(unit), "dispose");
+};
+
+constexpr UInt32 sizes[] { 1, 32, 63, 128, 256, 511, 1024 };
+
+void compare(const Samples& a, const Samples& b, UInt32 channels, UInt32 frames)
+{
+    for (UInt32 c = 0; c < channels; ++c)
+        if (std::memcmp(a[c].data(), b[c].data(), frames * sizeof(float)) != 0)
+            check(kAudio_ParamError, "sample mismatch");
+}
+
+void verify(UInt32 channels)
+{
+    Effect trainer('TnTr', channels, 48000);
+    Samples expected {};
+    for (const auto frames : sizes)
+    {
+        for (UInt32 i = 0; i < frames; ++i)
+        {
+            expected[0][i] = i == frames / 2 ? 0.75f : 0;
+            expected[1][i] = -float(i + 1) / 2048;
+        }
+        compare(expected, trainer.process(expected, frames), channels, frames);
+    }
     std::printf("%u channel(s), 48 kHz, 7 block sizes, bit-identical, zero reported latency\n", channels);
+}
+
+void verifyChain(OSType code, UInt32 channels, double rate)
+{
+    // Use independent pedal instances so both histories begin in the same state.
+    Effect trainer('TnTr', channels, rate), direct(code, channels, rate), chained(code, channels, rate);
+    if (direct.latency != chained.latency) check(kAudio_ParamError, "inconsistent pedal latency");
+    Samples signal {};
+    double energy = 0, difference = 0;
+    UInt32 count = 0, block = 0;
+    while (count < 2 * rate)
+    {
+        const auto frames = sizes[block++ % std::size(sizes)];
+        for (UInt32 c = 0; c < channels; ++c)
+            for (UInt32 i = 0; i < frames; ++i)
+            {
+                const double t = (count + i) / rate;
+                const double phase = 2 * std::numbers::pi * t * (c ? 327. : 147.);
+                signal[c][i] = t > 1.8 ? 0.f : float(.14 * std::sin(phase) + .035 * std::sin(3*phase));
+            }
+        const auto& dry = trainer.process(signal, frames);
+        compare(dry, signal, channels, frames);
+        const auto& expected = direct.process(signal, frames);
+        const auto& result = chained.process(dry, frames);
+        compare(expected, result, channels, frames);
+        for (UInt32 c = 0; c < channels; ++c)
+            for (UInt32 i = 0; i < frames; ++i)
+            {
+                const double v = result[c][i], delta = v - signal[c][i];
+                energy += v*v;
+                difference += delta*delta;
+            }
+        count += frames;
+    }
+    if (!std::isfinite(energy) || energy < .001 || difference < .001)
+        check(kAudio_ParamError, "silent, bypassed or invalid pedal");
+    std::printf("%c%c%c%c  %u ch  %.0f Hz  %u samples compared, identical, pedal latency %.3f ms\n",
+        int(code>>24), int(code>>16&255), int(code>>8&255), int(code&255), channels, rate, count*channels, direct.latency*1000);
 }
 }
 
-int main()
+int main(int argc, char** argv)
 {
-    const AudioComponentDescription description { kAudioUnitType_Effect, 'TnTr', 'Kvda', 0, 0 };
-    const auto component = AudioComponentFindNext(nullptr, &description);
-    if (!component) check(kAudio_ParamError, "AU not registered, run make install first");
-    verify(component, 1);
-    verify(component, 2);
+    if (argc == 2 && std::strcmp(argv[1],"--pedals") == 0)
+    {
+        for (auto code : { 'Chs1', 'Mtc1', 'Mnh1' })
+            for (auto channels : { 1u, 2u })
+                for (auto rate : { 44100., 48000., 96000. })
+                    verifyChain(code, channels, rate);
+        return 0;
+    }
+    verify(1);
+    verify(2);
 }
